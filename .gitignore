@@ -10,3 +10,5 @@ client/dist/
 .firebase/
 !client/.env.production
 !client/.env.firebase
+*.jks
+keystore.properties

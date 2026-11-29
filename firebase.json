@@ -39,6 +39,10 @@
           {
             "key": "Content-Disposition",
             "value": "attachment; filename=\"auraalarm.apk\""
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
           }
         ]
       },
