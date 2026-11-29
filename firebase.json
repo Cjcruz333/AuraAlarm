@@ -13,6 +13,11 @@
     ],
     "redirects": [
       {
+        "source": "/api/:path*",
+        "destination": "https://auraalarm.onrender.com/api/:path*",
+        "type": 307
+      },
+      {
         "source": "/auraalarm.apk",
         "destination": "https://auraalarm.onrender.com/auraalarm.apk",
         "type": 302

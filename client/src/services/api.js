@@ -1,7 +1,16 @@
 // Centralized API Client
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://auraalarm.onrender.com/api').replace(/\/+$/, '');
-const API_ORIGIN = /^https?:\/\//i.test(BASE_URL) ? new URL(BASE_URL).origin : '';
+const resolveBaseUrl = () => {
+  const envUrl = import.meta.env.VITE_API_BASE_URL;
+  if (typeof envUrl === 'string' && envUrl.trim().startsWith('http')) {
+    return envUrl.trim().replace(/\/+$/, '');
+  }
+  // Hardcoded absolute production URL as guaranteed fallback
+  return 'https://auraalarm.onrender.com/api';
+};
+
+const BASE_URL = resolveBaseUrl();
+const API_ORIGIN = /^https?:\/\//i.test(BASE_URL) ? new URL(BASE_URL).origin : 'https://auraalarm.onrender.com';
 
 class ApiService {
   constructor() {
@@ -37,30 +46,47 @@ class ApiService {
       headers
     };
 
+    const targetUrl = `${BASE_URL}${endpoint}`;
+
+    let response;
     try {
-      const response = await fetch(`${BASE_URL}${endpoint}`, config);
-      if (!response.ok) {
-        let errorMessage = `HTTP error ${response.status}`;
-        const contentType = response.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-          const errorData = await response.json().catch(() => null);
+      response = await fetch(targetUrl, config);
+    } catch (networkErr) {
+      console.error(`[API Network Failed] URL: ${targetUrl}`, networkErr);
+      throw new Error('Cannot reach the server. Please check your connection.');
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+
+    if (!response.ok) {
+      let errorMessage = `HTTP error ${response.status}`;
+      if (isJson) {
+        try {
+          const errorData = await response.json();
           if (errorData?.error) errorMessage = errorData.error;
-        } else {
-          const text = await response.text().catch(() => '');
-          if (text.includes('<!doctype') || text.includes('<html')) {
-            errorMessage = 'Server is currently waking up or temporarily unavailable. Please try again in a few moments.';
-          }
+        } catch {
+          errorMessage = 'Cannot reach the server. Please check your connection.';
         }
-        throw new Error(errorMessage);
+      } else {
+        const text = await response.text().catch(() => '');
+        console.warn(`[API Non-JSON Response] URL: ${targetUrl}, Status: ${response.status}, Body preview:`, text.slice(0, 150));
+        errorMessage = 'Cannot reach the server. Please check your connection.';
       }
-      const contentType = response.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        throw new Error('Server returned an unexpected response format. Please try again.');
-      }
+      throw new Error(errorMessage);
+    }
+
+    if (!isJson) {
+      const text = await response.text().catch(() => '');
+      console.warn(`[API Unexpected Content-Type] URL: ${targetUrl}, Status: ${response.status}, Content-Type: ${contentType}, Body preview:`, text.slice(0, 150));
+      throw new Error('Cannot reach the server. Please check your connection.');
+    }
+
+    try {
       return await response.json();
-    } catch (err) {
-      console.error(`API Error [${endpoint}]:`, err);
-      throw err;
+    } catch (parseErr) {
+      console.error(`[API JSON Parse Failed] URL: ${targetUrl}, Status: ${response.status}`, parseErr);
+      throw new Error('Cannot reach the server. Please check your connection.');
     }
   }
 
