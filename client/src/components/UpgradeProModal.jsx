@@ -557,6 +557,26 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin }) => {
               </div>
             )}
 
+            {/* 7-Day Free Trial Expired Banner */}
+            {!isTrialActive && user?.trialEndsAt && Date.parse(user.trialEndsAt) <= Date.now() && !user?.isPro && (
+              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-rose-500/20 via-slate-900 to-amber-500/10 border border-rose-500/50 text-sm shadow-md">
+                <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-rose-500/20 flex items-center justify-center text-rose-400 text-lg">
+                  <AlertCircle className="w-5 h-5 text-rose-400" />
+                </div>
+                <div className="flex-1 min-w-0 text-left">
+                  <p className="font-bold text-rose-300 leading-tight">
+                    Your 7-Day Free Trial Has Ended
+                  </p>
+                  <p className="text-xs text-rose-200/80 mt-0.5">
+                    Your alarms are currently paused. Choose a plan below to reactivate your alarms and all VIP features immediately.
+                  </p>
+                </div>
+                <span className="flex-shrink-0 text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                  EXPIRED
+                </span>
+              </div>
+            )}
+
             {/* Currency Selector */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
               <div className="flex items-center gap-2 text-xs text-slate-400">

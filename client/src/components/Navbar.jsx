@@ -88,6 +88,11 @@ export const Navbar = ({
     const ends = Date.parse(user.trialEndsAt || '');
     return Number.isFinite(ends) && ends > Date.now();
   })();
+  const isTrialExpired = (() => {
+    if (!user || user.isPro) return false;
+    const ends = Date.parse(user.trialEndsAt || '');
+    return Number.isFinite(ends) && ends <= Date.now();
+  })();
   const trialDaysLeft = isTrialActive
     ? Math.max(0, Math.ceil((Date.parse(user.trialEndsAt) - Date.now()) / 86_400_000))
     : 0;
@@ -169,23 +174,29 @@ export const Navbar = ({
                   ? 'bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-500/25 border border-amber-400 text-amber-300 shadow-amber-500/10'
                   : isTrialActive
                     ? 'bg-gradient-to-r from-emerald-500/25 to-teal-500/20 border border-emerald-400/60 text-emerald-300 shadow-emerald-500/10'
-                    : 'bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 shadow-amber-500/20 hover:scale-105 active:scale-95'
+                    : isTrialExpired
+                      ? 'bg-gradient-to-r from-rose-500/30 to-amber-500/25 border border-rose-500/70 text-rose-300 shadow-rose-500/20 animate-pulse'
+                      : 'bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 shadow-amber-500/20 hover:scale-105 active:scale-95'
               }`}
               title={
                 user?.isPro
                   ? 'Aura Pro VIP Member Active'
                   : isTrialActive
                     ? `Free Trial Active — ${trialDaysLeft} day${trialDaysLeft !== 1 ? 's' : ''} left`
-                    : 'Upgrade to Aura Pro Membership'
+                    : isTrialExpired
+                      ? 'Free Trial Ended — Alarms Paused! Click to upgrade'
+                      : 'Upgrade to Aura Pro Membership'
               }
             >
-              <Crown className={`w-3.5 h-3.5 ${user?.isPro ? 'text-amber-400 fill-amber-400' : isTrialActive ? 'text-emerald-400' : 'fill-slate-950'}`} />
+              <Crown className={`w-3.5 h-3.5 ${user?.isPro ? 'text-amber-400 fill-amber-400' : isTrialActive ? 'text-emerald-400' : isTrialExpired ? 'text-rose-400' : 'fill-slate-950'}`} />
               <span>
                 {user?.isPro
                   ? (user.proBadge || 'PRO VIP')
                   : isTrialActive
                     ? `Trial · ${trialDaysLeft}d left`
-                    : 'Upgrade PRO'}
+                    : isTrialExpired
+                      ? 'Trial Expired'
+                      : 'Upgrade PRO'}
               </span>
             </button>
 
@@ -294,18 +305,22 @@ export const Navbar = ({
                   ? 'bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-500/25 border border-amber-400 text-amber-300'
                   : isTrialActive
                     ? 'bg-gradient-to-r from-emerald-500/25 to-teal-500/20 border border-emerald-400/60 text-emerald-300'
-                    : 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-amber-500/20'
+                    : isTrialExpired
+                      ? 'bg-gradient-to-r from-rose-500/30 to-amber-500/25 border border-rose-500/70 text-rose-300 animate-pulse'
+                      : 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-amber-500/20'
               }`}
               title={
                 user?.isPro
                   ? 'Membership'
                   : isTrialActive
                     ? `Trial · ${trialDaysLeft}d left`
-                    : 'View subscription plans'
+                    : isTrialExpired
+                      ? 'Trial Ended — Click to upgrade'
+                      : 'View subscription plans'
               }
             >
-              <Crown className={`w-3.5 h-3.5 ${user?.isPro ? 'text-amber-400 fill-amber-400' : isTrialActive ? 'text-emerald-400' : 'fill-slate-950'}`} />
-              <span>{user?.isPro ? (user.proBadge || 'PRO') : isTrialActive ? `${trialDaysLeft}d Trial` : 'Upgrade'}</span>
+              <Crown className={`w-3.5 h-3.5 ${user?.isPro ? 'text-amber-400 fill-amber-400' : isTrialActive ? 'text-emerald-400' : isTrialExpired ? 'text-rose-400' : 'fill-slate-950'}`} />
+              <span>{user?.isPro ? (user.proBadge || 'PRO') : isTrialActive ? `${trialDaysLeft}d Trial` : isTrialExpired ? 'Expired' : 'Upgrade'}</span>
             </button>
             <button
               onClick={() => setIsMobileMenuOpen(open => !open)}

@@ -60,6 +60,19 @@ const isFreeTrialActive = (user) => {
   return Number.isFinite(trialEndsAt) && trialEndsAt > Date.now();
 };
 
+const isFreeTrialExpired = (user) => {
+  if (!user || user.username === 'demo' || user.isPro) return false;
+  const trialEndsAt = Date.parse(user.trialEndsAt || '');
+  return Number.isFinite(trialEndsAt) && trialEndsAt <= Date.now();
+};
+
+const isFreeTrialExpiringSoon = (user) => {
+  if (!isFreeTrialActive(user)) return false;
+  const trialEndsAt = Date.parse(user?.trialEndsAt || '');
+  const msRemaining = trialEndsAt - Date.now();
+  return msRemaining > 0 && msRemaining <= 24 * 60 * 60 * 1000;
+};
+
 const hasActiveSubscription = (user) => {
   if (isFreeTrialActive(user)) return true;
   if (!user?.isPro || user.username === 'demo' || user.subscriptionStatus !== 'active') return false;
@@ -82,6 +95,8 @@ export default function App() {
     requestNotificationPermission
   } = useAlarm();
   const isPreview = !hasActiveSubscription(user);
+  const isTrialExpired = isFreeTrialExpired(user);
+  const isTrialExpiringSoon = isFreeTrialExpiringSoon(user);
 
   const [activeTab, setActiveTab] = useState('alarms');
   const [referralStats, setReferralStats] = useState(null);
@@ -352,7 +367,58 @@ export default function App() {
         onOpenAdmin={user?.isAdmin ? () => setIsAdminModalOpen(true) : undefined}
       />
 
-      {isPreview && (
+      {/* Trial Expired Alert Banner */}
+      {isTrialExpired ? (
+        <div className="bg-rose-950/95 border-b border-rose-500/50 shadow-lg shadow-rose-950/40">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-rose-500/20 text-rose-300 shrink-0 mt-0.5">
+                <AlertCircle className="w-5 h-5 text-rose-400" />
+              </div>
+              <div>
+                <p className="text-sm font-extrabold text-white flex items-center gap-2">
+                  <span>🚨 7-Day Free Trial Ended — Alarms Paused</span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/30 text-rose-200 border border-rose-500/40">ACTION REQUIRED</span>
+                </p>
+                <p className="text-xs text-rose-200/90 mt-0.5">
+                  Your saved alarms will <strong>NOT ring</strong> while your trial is expired. Upgrade to Aura Pro to reactivate all your alarms immediately.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={openSubscription}
+              className="shrink-0 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-yellow-400 text-slate-950 text-xs font-black shadow-lg shadow-amber-500/20 transition-all hover:scale-105 active:scale-95"
+            >
+              Reactivate My Alarms (Upgrade)
+            </button>
+          </div>
+        </div>
+      ) : isTrialExpiringSoon ? (
+        <div className="bg-amber-950/95 border-b border-amber-500/40 shadow-lg shadow-amber-950/30">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-amber-500/20 text-amber-300 shrink-0 mt-0.5">
+                <Clock className="w-5 h-5 text-amber-400 animate-pulse" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-white flex items-center gap-2">
+                  <span>⚠️ Free Trial Expires Within 24 Hours</span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/30 text-amber-200 border border-amber-500/40">TODAY</span>
+                </p>
+                <p className="text-xs text-amber-200/90 mt-0.5">
+                  Upgrade to Aura Pro now so your scheduled morning alarms continue ringing without interruption.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={openSubscription}
+              className="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 text-xs font-extrabold hover:from-amber-400 hover:to-yellow-400 shadow-md"
+            >
+              Keep Alarms Active
+            </button>
+          </div>
+        </div>
+      ) : isPreview ? (
         <div className="bg-indigo-950/90 border-b border-indigo-500/30">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
@@ -381,7 +447,7 @@ export default function App() {
             )}
           </div>
         </div>
-      )}
+      ) : null}
 
       {notificationPermission !== 'granted' && (
         notificationPermission !== 'unsupported' ? (
