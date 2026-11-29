@@ -66,8 +66,19 @@ export const Navbar = ({
     : currentTime.getHours() < 17
       ? t('Good afternoon')
       : t('Good evening');
-  const displayName = user?.name?.trim() || user?.username || '';
-  const firstName = displayName.split(/\s+/)[0];
+
+  // Compute a clean short user name, stripping email domain and limiting length
+  const shortName = (() => {
+    if (!user) return '';
+    if (user.name && user.name.trim()) {
+      return user.name.trim().split(/\s+/)[0];
+    }
+    const raw = user.username || user.email || '';
+    if (raw.includes('@')) {
+      return raw.split('@')[0];
+    }
+    return raw || 'Friend';
+  })();
 
   const navItems = [
     { id: 'alarms', label: t('Alarms'), icon: Bell },
@@ -100,60 +111,62 @@ export const Navbar = ({
   // Detect if running on iOS (iPhone / iPad / iPod) where Android APK download should be hidden
   const isIOS = (() => {
     if (typeof window === 'undefined') return false;
-    return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const ua = navigator.userAgent || '';
+    const platform = navigator.platform || '';
+    return /iPad|iPhone|iPod/.test(ua) ||
+      (platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   })();
 
-  // Detect if already installed/running as native Android app
-  const isAndroidInstalled = (() => {
+  // Detect if already installed/running as native Android APK
+  const isAndroidNative = (() => {
     if (typeof window === 'undefined') return false;
-    return nativeAlarmService.isAndroidNative() || (
-      window.matchMedia?.('(display-mode: standalone)')?.matches && /android/i.test(navigator.userAgent)
-    );
+    return nativeAlarmService.isAndroidNative() ||
+      window.location.protocol === 'capacitor:' ||
+      (window.location.hostname === 'localhost' && window.location.port === '') ||
+      Boolean(window.Capacitor?.isNativePlatform?.()) ||
+      (window.matchMedia?.('(display-mode: standalone)')?.matches && /android/i.test(navigator.userAgent));
   })();
 
-  // Show Android download only on Android and Desktop (hide on iOS or if already installed)
-  const showAndroidDownload = !isIOS && !isAndroidInstalled;
+  // Show App download/install buttons only on Desktop/Android browsers (hide completely in Android APK and on iPhone/iPad)
+  const showAppButton = !isIOS && !isAndroidNative;
 
   return (
     <header className="sticky top-0 z-40 w-full glass-panel border-b border-slate-800/80 pwa-safe-area-top">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-2 h-16 lg:h-20">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between gap-2 h-16 lg:h-20 w-full min-w-0">
           
-          {/* Logo & Clock */}
-          <div className="flex items-center min-w-0">
-            <div className="flex items-center gap-2 sm:gap-3">
-              <img
-                src="/icons/icon.svg"
-                alt=""
-                className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl shadow-lg shadow-indigo-500/20 shrink-0"
-              />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-lg sm:text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent whitespace-nowrap">
-                    AuraAlarm
-                  </span>
-                  <span className="hidden sm:inline-flex px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 rounded-full">
-                    HTTPS
-                  </span>
-                </div>
-                <p
-                  className="text-[10px] sm:text-xs text-slate-400 font-medium truncate"
-                  title={user ? `${greeting}, ${displayName}` : formattedTime}
-                >
-                  <span className="hidden sm:inline">{formattedDate} • </span>
-                  <span className="text-slate-200 font-semibold">
-                    {user ? `${greeting}, ${firstName}` : formattedTime}
-                  </span>
-                  {user && <span className="hidden sm:inline"> • {formattedTime}</span>}
-                </p>
+          {/* Logo, Title & Greeting (Left side - flexible with text truncation) */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-1 sm:mr-2">
+            <img
+              src="/icons/icon.svg"
+              alt="AuraAlarm"
+              className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl shadow-lg shadow-indigo-500/20 shrink-0"
+            />
+            <div className="min-w-0 flex-1 overflow-hidden">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="text-base sm:text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent whitespace-nowrap">
+                  AuraAlarm
+                </span>
+                <span className="hidden sm:inline-flex px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 rounded-full shrink-0">
+                  HTTPS
+                </span>
               </div>
+              <p
+                className="text-[11px] sm:text-xs text-slate-400 font-medium truncate block max-w-full"
+                title={user ? `${greeting}, ${user.name || user.email || shortName}` : formattedTime}
+              >
+                <span className="hidden sm:inline">{formattedDate} • </span>
+                <span className="text-slate-200 font-semibold truncate">
+                  {user ? `${greeting}, ${shortName}` : formattedTime}
+                </span>
+                {user && <span className="hidden sm:inline"> • {formattedTime}</span>}
+              </p>
             </div>
           </div>
 
-          {/* Right Action Icons & Streak */}
-          <div className="hidden xl:flex items-center gap-2">
-            {showAndroidDownload && (
+          {/* Right Action Icons & Streak (Desktop XL only) */}
+          <div className="hidden xl:flex items-center gap-2 shrink-0">
+            {showAppButton && (
               <a
                 href="/auraalarm.apk"
                 download="auraalarm.apk"
@@ -249,14 +262,16 @@ export const Navbar = ({
             </button>
 
             {/* Install Mobile App Button */}
-            <button
-              onClick={onOpenInstall}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 text-xs font-bold transition-all shadow-sm"
-              title="Install Mobile App on Phone"
-            >
-              <Smartphone className="w-4 h-4" />
-              <span className="hidden lg:inline">Install App</span>
-            </button>
+            {showAppButton && (
+              <button
+                onClick={onOpenInstall}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 text-xs font-bold transition-all shadow-sm"
+                title="Install Mobile App on Phone"
+              >
+                <Smartphone className="w-4 h-4" />
+                <span className="hidden lg:inline">Install App</span>
+              </button>
+            )}
 
             {/* User Avatar with Loved One Indicator */}
             <div 
@@ -284,23 +299,26 @@ export const Navbar = ({
 
           </div>
 
-          <div className="relative flex xl:hidden items-center gap-1.5 sm:gap-2 shrink-0">
-            {showAndroidDownload && (
+          {/* Right Action Icons & Mobile Menu (xl:hidden) */}
+          <div className="relative flex xl:hidden items-center gap-2 shrink-0">
+            {/* "App" button: hidden on small screens (< sm/480px) and moved into hamburger menu; visible only on wider screens */}
+            {showAppButton && (
               <a
                 href="/auraalarm.apk"
                 download="auraalarm.apk"
                 onClick={() => trackDownloadAppClick('android_mobile_header')}
-                className="flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-indigo-600/25 hover:bg-indigo-600/35 text-indigo-300 border border-indigo-500/40 transition-colors shadow-sm"
+                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600/25 hover:bg-indigo-600/35 text-indigo-300 border border-indigo-500/40 transition-colors shadow-sm shrink-0"
                 title="Download AuraAlarm Android App (.apk)"
               >
                 <Smartphone className="w-3.5 h-3.5 text-indigo-400" />
-                <span className="hidden xs:inline">Get App</span>
-                <span className="xs:hidden">App</span>
+                <span>App</span>
               </a>
             )}
+
+            {/* Compact "4d Trial" / PRO badge on small screens */}
             <button
               onClick={onOpenUpgrade}
-              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-extrabold shadow-md ${
+              className={`flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs font-extrabold shadow-md shrink-0 transition-transform active:scale-95 ${
                 user?.isPro
                   ? 'bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-500/25 border border-amber-400 text-amber-300'
                   : isTrialActive
@@ -311,20 +329,27 @@ export const Navbar = ({
               }`}
               title={
                 user?.isPro
-                  ? 'Membership'
+                  ? 'Membership: PRO VIP Active'
                   : isTrialActive
-                    ? `Trial · ${trialDaysLeft}d left`
+                    ? `Free Trial Active — ${trialDaysLeft} day${trialDaysLeft !== 1 ? 's' : ''} left`
                     : isTrialExpired
-                      ? 'Trial Ended — Click to upgrade'
+                      ? 'Free Trial Ended — Click to upgrade'
                       : 'View subscription plans'
               }
             >
-              <Crown className={`w-3.5 h-3.5 ${user?.isPro ? 'text-amber-400 fill-amber-400' : isTrialActive ? 'text-emerald-400' : isTrialExpired ? 'text-rose-400' : 'fill-slate-950'}`} />
-              <span>{user?.isPro ? (user.proBadge || 'PRO') : isTrialActive ? `${trialDaysLeft}d Trial` : isTrialExpired ? 'Expired' : 'Upgrade'}</span>
+              <Crown className={`w-3.5 h-3.5 shrink-0 ${user?.isPro ? 'text-amber-400 fill-amber-400' : isTrialActive ? 'text-emerald-400' : isTrialExpired ? 'text-rose-400' : 'fill-slate-950'}`} />
+              <span className="sm:hidden font-bold">
+                {user?.isPro ? 'PRO' : isTrialActive ? `${trialDaysLeft}d` : isTrialExpired ? 'Expired' : 'PRO'}
+              </span>
+              <span className="hidden sm:inline font-bold">
+                {user?.isPro ? (user.proBadge || 'PRO') : isTrialActive ? `${trialDaysLeft}d Trial` : isTrialExpired ? 'Expired' : 'Upgrade'}
+              </span>
             </button>
+
+            {/* Clear gap before hamburger button */}
             <button
               onClick={() => setIsMobileMenuOpen(open => !open)}
-              className="p-2 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-200"
+              className="p-2 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-200 hover:bg-slate-700/80 transition-colors shrink-0"
               aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={isMobileMenuOpen}
             >
@@ -333,7 +358,8 @@ export const Navbar = ({
 
             {isMobileMenuOpen && (
               <div className="absolute right-0 top-full mt-2 w-72 max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-950 p-2.5 shadow-2xl z-50">
-                {showAndroidDownload && (
+                {/* Download Android APK prominent in hamburger menu */}
+                {showAppButton && (
                   <a
                     href="/auraalarm.apk"
                     download="auraalarm.apk"
@@ -341,9 +367,10 @@ export const Navbar = ({
                       trackDownloadAppClick('android_hamburger_menu');
                       setIsMobileMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-semibold text-indigo-300 hover:bg-slate-800 transition-colors"
+                    className="w-full flex items-center gap-3 px-3 py-2.5 mb-1.5 rounded-xl text-left text-sm font-semibold text-indigo-300 bg-indigo-950/40 hover:bg-indigo-900/50 border border-indigo-500/30 transition-colors shadow-sm"
                   >
-                    <Smartphone className="w-4 h-4 text-indigo-400" /> Download Android App
+                    <Smartphone className="w-4 h-4 text-indigo-400 shrink-0" />
+                    <span>Download Android App (.apk)</span>
                   </a>
                 )}
 
@@ -438,12 +465,14 @@ export const Navbar = ({
                 >
                   <Fingerprint className="w-4 h-4" /> Security
                 </button>
-                <button
-                  onClick={() => { onOpenInstall(); setIsMobileMenuOpen(false); }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm text-slate-200 hover:bg-slate-800"
-                >
-                  <Smartphone className="w-4 h-4" /> Install app
-                </button>
+                {showAppButton && (
+                  <button
+                    onClick={() => { onOpenInstall(); setIsMobileMenuOpen(false); }}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm text-slate-200 hover:bg-slate-800"
+                  >
+                    <Smartphone className="w-4 h-4" /> Install app
+                  </button>
+                )}
                 <button
                   onClick={() => { setActiveTab('stopwatch'); setIsMobileMenuOpen(false); }}
                   className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm text-slate-200 hover:bg-slate-800"
