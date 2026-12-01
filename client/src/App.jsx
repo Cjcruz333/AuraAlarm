@@ -934,6 +934,8 @@ export default function App() {
             <div className="flex items-center gap-3 text-xs">
               <a href="/about.html" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-indigo-400 transition-colors">About</a>
               <span>•</span>
+              <a href="/contact.html" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-indigo-400 transition-colors">Contact</a>
+              <span>•</span>
               <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-indigo-400 transition-colors">Privacy Policy</a>
               <span>•</span>
               <a href="/terms.html" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-indigo-400 transition-colors">Terms of Service</a>

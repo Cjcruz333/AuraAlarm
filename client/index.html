@@ -5,58 +5,38 @@
     <!-- Start cookieyes banner -->
     <script id="cookieyes" type="text/javascript" src="https://cdn-cookieyes.com/client_data/9a1a28f791631698e365bd964d2dade4/script.js"></script>
     <!-- End cookieyes banner -->
-    <!-- Cookie Consent: AdSense & Analytics load only after user consent -->
+    <!-- Google Consent Mode v2 + Analytics + AdSense (managed by CookieYes) -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag() { window.dataLayer.push(arguments); }
       window.gtag = gtag;
-      gtag('consent', 'default', {
-        ad_storage: 'denied',
-        ad_user_data: 'denied',
-        ad_personalization: 'denied',
-        analytics_storage: 'denied',
-      });
-
-      (function () {
-        var saved = localStorage.getItem('aura_cookie_consent');
-        if (saved === 'accepted') {
-          gtag('consent', 'update', {
-            ad_storage: 'granted',
-            ad_user_data: 'granted',
-            ad_personalization: 'granted',
-            analytics_storage: 'granted',
-          });
-        }
-      })();
+      gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' });
     </script>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8KSKQG6JWG"></script>
+    <script async type="text/plain" data-cookieyes="cookieyes-analytics" src="https://www.googletagmanager.com/gtag/js?id=G-8KSKQG6JWG"></script>
+    <script>gtag('js', new Date()); gtag('config', 'G-8KSKQG6JWG', { send_page_view: false, page_location: window.location.origin, page_referrer: document.referrer ? new URL(document.referrer).origin : '' });</script>
+    <script async type="text/plain" data-cookieyes="cookieyes-advertisement" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7581987991430488" crossorigin="anonymous"></script>
     <script>
-      gtag('js', new Date());
-      gtag('config', 'G-8KSKQG6JWG', {
-        send_page_view: false,
-        page_location: window.location.origin,
-        page_referrer: document.referrer ? new URL(document.referrer).origin : '',
-      });
-    </script>
-    <script>
-      // Load AdSense only after consent
       (function () {
-        var saved = localStorage.getItem('aura_cookie_consent');
-        if (saved === 'accepted') {
-          var s = document.createElement('script');
-          s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7581987991430488';
-          s.async = true;
-          s.crossOrigin = 'anonymous';
+        function loadScriptIfMissing(match, src, crossOrigin) {
+          if (document.querySelector('script[src*="' + match + '"]:not([type="text/plain"]):not([type="javascript/blocked"])')) return;
+          var s = document.createElement('script'); s.src = src; s.async = true;
+          if (crossOrigin) s.crossOrigin = crossOrigin;
           document.head.appendChild(s);
         }
+        function syncConsentScripts() {
+          var cats = typeof window.getCkyConsent === 'function' ? (window.getCkyConsent().categories || {}) : null;
+          if (!cats) return;
+          if (cats.analytics) loadScriptIfMissing('googletagmanager.com/gtag/js', 'https://www.googletagmanager.com/gtag/js?id=G-8KSKQG6JWG');
+          if (cats.advertisement) loadScriptIfMissing('adsbygoogle.js', 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7581987991430488', 'anonymous');
+        }
+        document.addEventListener('cookieyes_banner_load', syncConsentScripts);
+        document.addEventListener('cookieyes_consent_update', syncConsentScripts);
       })();
     </script>
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#0a0d14" />
-    
-    <!-- Primary Google Search SEO Meta Tags -->
     <title>AuraAlarm (Aura Alarm) | Smart Alarm Clock & Sleep App</title>
     <meta name="title" content="AuraAlarm (Aura Alarm) | Smart Alarm Clock & Sleep App" />
     <meta name="description" content="AuraAlarm is the smart web alarm clock featuring personalized wake-up calls, loved-one alerts, soothing sleep soundscapes, 528Hz solfeggio frequencies, and world clock. Start your 7-day free trial." />
@@ -64,126 +44,86 @@
     <meta name="author" content="Okeke Chiemeria John" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://auraalarm.web.app/" />
-
-    <!-- Open Graph / Facebook / WhatsApp -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://auraalarm.web.app/" />
     <meta property="og:title" content="AuraAlarm (Aura Alarm) | Smart Alarm Clock & Sleep App" />
     <meta property="og:description" content="Wake up refreshed with smart customized alarms, loved-one photo greetings, calming sleep soundscapes, and world clock tools. Try AuraAlarm free today." />
     <meta property="og:image" content="https://auraalarm.web.app/icons/icon-512.png" />
     <meta property="og:site_name" content="AuraAlarm" />
-
-    <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="AuraAlarm (Aura Alarm) | Smart Alarm Clock & Sleep App" />
     <meta name="twitter:description" content="Wake up refreshed with smart customized alarms, loved-one photo greetings, calming sleep soundscapes, and world clock tools. Try AuraAlarm free today." />
     <meta name="twitter:image" content="https://auraalarm.web.app/icons/icon-512.png" />
-
-    <!-- Google Search Rich Snippet Schema (JSON-LD) -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "AuraAlarm",
-      "alternateName": ["Aura Alarm", "AuraAlarm VIP", "AuraAlarm Mobile"],
-      "url": "%VITE_SITE_URL%/",
-      "applicationCategory": "HealthApplication",
-      "operatingSystem": "All",
-      "browserRequirements": "Requires JavaScript. Requires HTML5.",
-      "description": "AuraAlarm (also called Aura Alarm) is a web alarm clock with customizable alarms, a world clock, sleep sounds, and wellness tools.",
-      "author": {
-        "@type": "Person",
-        "name": "Okeke Chiemeria John",
-        "email": "okeke12347@gmail.com"
-      },
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      }
-    }
-    </script>
-    
-    <!-- iOS PWA Standalone Meta Tags -->
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"AuraAlarm","alternateName":["Aura Alarm","AuraAlarm VIP","AuraAlarm Mobile"],"url":"https://auraalarm.web.app/","applicationCategory":"HealthApplication","operatingSystem":"All","browserRequirements":"Requires JavaScript. Requires HTML5.","description":"AuraAlarm (also called Aura Alarm) is a web alarm clock with customizable alarms, a world clock, sleep sounds, and wellness tools.","author":{"@type":"Person","name":"Okeke Chiemeria John","email":"okeke12347@gmail.com"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="AuraAlarm" />
     <link rel="manifest" href="/manifest.webmanifest" />
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   </head>
   <body class="bg-[#0a0d14] text-slate-100 font-sans antialiased selection:bg-indigo-500 selection:text-white min-h-screen">
-    <noscript>
-      <div style="padding: 24px; text-align: center; color: #94a3b8; font-family: sans-serif;">
-        <h1 style="color: #fff; font-size: 24px; margin-bottom: 8px;">AuraAlarm (Aura Alarm)</h1>
-        <p style="font-size: 16px; margin-bottom: 12px;">Smart Alarm Clock, World Clock, VIP Sleep Aid Soundscapes & Circadian Rhythm Support.</p>
-        <p style="font-size: 14px;">JavaScript is required to run the interactive alarm application. Please enable JavaScript in your browser.</p>
-        <div style="margin-top: 16px;">
-          <a href="/about.html" style="color: #6366f1; margin: 0 10px;">About</a>
-          <a href="/privacy.html" style="color: #6366f1; margin: 0 10px;">Privacy Policy</a>
-          <a href="/terms.html" style="color: #6366f1; margin: 0 10px;">Terms of Service</a>
-        </div>
-      </div>
-    </noscript>
     <div id="root">
-      <!-- Search Engine Static Indexable Content (Visible to crawlers & users before JS hydration) -->
-      <header style="padding: 24px; text-align: center; max-width: 960px; margin: 0 auto;">
-        <h1 style="font-size: 28px; font-weight: 800; color: #ffffff; margin-bottom: 12px;">AuraAlarm — Smart Web Alarm Clock & Circadian Wellness</h1>
-        <p style="font-size: 16px; color: #cbd5e1; max-width: 680px; margin: 0 auto 20px; line-height: 1.6;">
-          Wake up refreshed every morning with personalized loved-one photo greetings, soothing 528Hz Solfeggio frequencies, gentle nature chimes, and an international world clock.
+      <!-- Static Indexable Home Content (Visible without JavaScript or login) -->
+      <header style="padding: 32px 24px 16px; text-align: center; max-width: 920px; margin: 0 auto;">
+        <h1 style="font-size: 30px; font-weight: 800; color: #ffffff; margin: 0 0 12px; line-height: 1.25;">AuraAlarm — Smart Web Alarm Clock &amp; Circadian Wellness</h1>
+        <p style="font-size: 16px; color: #cbd5e1; max-width: 700px; margin: 0 auto 18px; line-height: 1.65;">
+          AuraAlarm is a modern online alarm clock, sleep soundscape player, and international time companion built to make every morning calmer and more personal. Instead of startling you awake with a harsh generic buzzer, AuraAlarm lets you pair custom schedules with uplifting chimes, soothing 528Hz Solfeggio frequencies, and thoughtful greetings from loved ones.
         </p>
-        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
-          <span style="background: rgba(99,102,241,0.15); color: #818cf8; padding: 6px 14px; border-radius: 9999px; font-size: 13px; font-weight: 600;">✨ 7-Day Free Trial</span>
-          <span style="background: rgba(99,102,241,0.15); color: #818cf8; padding: 6px 14px; border-radius: 9999px; font-size: 13px; font-weight: 600;">🔒 End-to-End Encrypted</span>
-          <span style="background: rgba(99,102,241,0.15); color: #818cf8; padding: 6px 14px; border-radius: 9999px; font-size: 13px; font-weight: 600;">🌍 Global Timezones</span>
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+          <span style="background: rgba(99,102,241,0.16); color: #a5b4fc; padding: 6px 14px; border-radius: 9999px; font-size: 13px; font-weight: 600;">7-Day Free Trial</span>
+          <span style="background: rgba(99,102,241,0.16); color: #a5b4fc; padding: 6px 14px; border-radius: 9999px; font-size: 13px; font-weight: 600;">Loved-One Greetings</span>
+          <span style="background: rgba(99,102,241,0.16); color: #a5b4fc; padding: 6px 14px; border-radius: 9999px; font-size: 13px; font-weight: 600;">Sleep Soundscapes</span>
+          <span style="background: rgba(99,102,241,0.16); color: #a5b4fc; padding: 6px 14px; border-radius: 9999px; font-size: 13px; font-weight: 600;">Global World Clock</span>
         </div>
       </header>
+      <main style="max-width: 920px; margin: 0 auto; padding: 16px 24px 32px; color: #cbd5e1; line-height: 1.7; font-size: 15px;">
+        <section style="margin-bottom: 28px;">
+          <h2 style="color: #ffffff; font-size: 20px; font-weight: 700; margin: 0 0 10px;">What AuraAlarm Does and Who It Is For</h2>
+          <p style="margin: 0 0 12px;">
+            Built by independent developer Okeke Chiemeria John, AuraAlarm brings together daily wake-up alarms, evening relaxation audio, global timezone tracking, countdown timers, a precision stopwatch, and location arrival reminders inside one clean dark-mode workspace. Whether you open it in a desktop browser, pin it to your phone as a Progressive Web App, or install the dedicated Android APK, your alarms and preferences stay synced securely over encrypted HTTPS connections.
+          </p>
+          <p style="margin: 0;">
+            AuraAlarm is designed for remote professionals collaborating across continents, students managing early study schedules, frequent travelers adjusting to jet lag, couples or family members living apart who want to share encouraging morning notes, and light or heavy sleepers alike who want healthier sleep-wake habits.
+          </p>
+        </section>
+        <section style="margin-bottom: 28px;">
+          <h2 style="color: #ffffff; font-size: 20px; font-weight: 700; margin: 0 0 12px;">Key Features</h2>
+          <ul style="margin: 0; padding-left: 20px;">
+            <li style="margin-bottom: 10px;"><strong style="color: #ffffff;">Loved-One Greetings &amp; Personal Alerts:</strong> Attach a meaningful photo and custom morning note from your partner, parent, or friend directly to an alarm screen, plus set optional peace-of-mind check-ins and arrival alerts for people you care about.</li>
+            <li style="margin-bottom: 10px;"><strong style="color: #ffffff;">Sleep Soundscapes &amp; 528Hz Solfeggio Tones:</strong> Wind down at bedtime or focus during the day with ambient rain, ocean surf, pink noise, gentle acoustic chimes, and pure 528Hz relaxation frequencies designed for calm evening routines.</li>
+            <li style="margin-bottom: 10px;"><strong style="color: #ffffff;">International World Clock &amp; Precision Timers:</strong> Pin multiple cities worldwide to compare local time differences at a glance, coordinate international calls without mental math, and switch smoothly to countdown timers or stopwatch lap tracking.</li>
+            <li><strong style="color: #ffffff;">7-Day Free Trial with Simple VIP Access:</strong> Every new AuraAlarm account includes a full 7-day free trial so you can test custom alarms, cloud sync, soundscapes, and wellness tools risk-free. There is no surprise auto-billing when the trial ends, and upgrading to VIP is completely optional.</li>
+          </ul>
+        </section>
+        <section style="margin-bottom: 28px;">
+          <h2 style="color: #ffffff; font-size: 20px; font-weight: 700; margin: 0 0 12px;">Frequently Asked Questions</h2>
+          <h3 style="color: #f8fafc; font-size: 16px; font-weight: 600; margin: 14px 0 4px;">How do I start using AuraAlarm?</h3>
+          <p style="margin: 0 0 10px;">You can explore AuraAlarm directly in any modern browser or download the Android app right from this page. Creating a free account activates your 7-day trial immediately so your alarms sync across every device you sign into.</p>
+          <h3 style="color: #f8fafc; font-size: 16px; font-weight: 600; margin: 14px 0 4px;">Do loved-one greetings require another person to install the app?</h3>
+          <p style="margin: 0 0 10px;">No. You can upload a favorite photo, write a custom message, or pick a personal wake-up tone yourself inside your own AuraAlarm dashboard whenever you create or edit an alarm.</p>
+          <h3 style="color: #f8fafc; font-size: 16px; font-weight: 600; margin: 14px 0 4px;">Can I rely on a web alarm while my phone screen is locked?</h3>
+          <p style="margin: 0 0 10px;">Mobile browsers and operating systems sometimes pause background web audio when a device is muted or locked, especially on iOS. For flights, exams, work shifts, or medical reminders, keep AuraAlarm open on charger power or use the Android app, and always keep your phone's built-in alarm set as a backup.</p>
+          <h3 style="color: #f8fafc; font-size: 16px; font-weight: 600; margin: 14px 0 4px;">What happens after the 7-day free trial ends?</h3>
+          <p style="margin: 0 0 10px;">You are never charged automatically. After seven days, you can choose a VIP plan via manual bank transfer with activation within 24 hours, or continue accessing informational tools and your account settings anytime.</p>
+          <h3 style="color: #f8fafc; font-size: 16px; font-weight: 600; margin: 14px 0 4px;">How can I get support or delete my account?</h3>
+          <p style="margin: 0;">You can delete your profile and saved alarms inside Settings under Account &amp; Data at any time, or reach the developer directly at <a href="mailto:okeke12347@gmail.com" style="color: #818cf8;">okeke12347@gmail.com</a> via our Contact page.</p>
+        </section>
+      </main>
+      <footer style="max-width: 920px; margin: 0 auto; padding: 20px 24px 40px; border-top: 1px solid #1e293b; text-align: center; font-size: 13px; color: #94a3b8;">
+        <nav aria-label="Footer navigation" style="display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px;">
+          <a href="/about.html" style="color: #a5b4fc; text-decoration: none;">About</a>
+          <a href="/contact.html" style="color: #a5b4fc; text-decoration: none;">Contact</a>
+          <a href="/privacy.html" style="color: #a5b4fc; text-decoration: none;">Privacy Policy</a>
+          <a href="/terms.html" style="color: #a5b4fc; text-decoration: none;">Terms of Service</a>
+        </nav>
+        <p style="margin: 0;">&copy; 2026 AuraAlarm &middot; Built by Okeke Chiemeria John &middot; JavaScript is required to launch the interactive alarm dashboard.</p>
+      </footer>
     </div>
-    <!-- Cookie Consent Banner -->
-    <div id="aura-cookie-banner" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#111827;border-top:1px solid #1f293d;padding:14px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-      <div style="max-width:900px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-        <p style="margin:0;color:#94a3b8;font-size:13px;flex:1 1 300px;line-height:1.5;">
-          We use cookies for analytics and personalized ads. You can accept or decline.
-          <a href="/privacy.html" style="color:#6366f1;text-decoration:none;">Privacy Policy</a>
-        </p>
-        <div style="display:flex;gap:8px;flex-shrink:0;">
-          <button onclick="auraCookieConsent('declined')" style="padding:8px 16px;border-radius:10px;border:1px solid #374151;background:transparent;color:#e2e8f0;font-size:13px;font-weight:600;cursor:pointer;">Decline</button>
-          <button onclick="auraCookieConsent('accepted')" style="padding:8px 16px;border-radius:10px;border:none;background:#6366f1;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Accept</button>
-        </div>
-      </div>
-    </div>
-    <script>
-      function auraCookieConsent(choice) {
-        localStorage.setItem('aura_cookie_consent', choice);
-        document.getElementById('aura-cookie-banner').style.display = 'none';
-        if (choice === 'accepted') {
-          gtag('consent', 'update', {
-            ad_storage: 'granted',
-            ad_user_data: 'granted',
-            ad_personalization: 'granted',
-            analytics_storage: 'granted',
-          });
-          // Load AdSense
-          var s = document.createElement('script');
-          s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7581987991430488';
-          s.async = true;
-          s.crossOrigin = 'anonymous';
-          document.head.appendChild(s);
-        }
-      }
-      (function () {
-        var saved = localStorage.getItem('aura_cookie_consent');
-        if (!saved) {
-          document.getElementById('aura-cookie-banner').style.display = 'block';
-        }
-      })();
-    </script>
     <script type="module" src="/src/main.jsx"></script>
     <script src="https://js.paystack.co/v1/inline.js" async defer></script>
     <script>
-      // Register Service Worker for PWA / Mobile Install
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js')
