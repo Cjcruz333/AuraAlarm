@@ -51,7 +51,9 @@ export const AccountSheet = ({
       ? `Free Trial · ${trialDaysLeft}d remaining`
       : isTrialExpired
         ? 'Trial Expired — Upgrade to restore'
-        : 'View VIP Plans';
+        : !user
+          ? 'Create account for 7-day free trial · No card needed'
+          : 'View VIP Plans';
 
   return (
     <BottomSheet
@@ -69,7 +71,7 @@ export const AccountSheet = ({
             <div>
               <p className="text-[15px] font-bold text-white">You are using Guest Mode</p>
               <p className="text-[12px] text-slate-300 mt-0.5">
-                Alarms created right now stay saved on this device. Sign in or create an account anytime to back up and sync — no local alarms will be lost.
+                Alarms created right now stay saved on this device. Creating an account starts your 7-day free trial (no card needed) and syncs your local alarms — nothing will be lost.
               </p>
             </div>
             <button

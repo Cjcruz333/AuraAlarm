@@ -15,12 +15,14 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api.js';
 import { CardGridSkeleton } from './Skeletons.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import confetti from 'canvas-confetti';
 
-export const FitnessTracker = () => {
+export const FitnessTracker = ({ onRequestAuth }) => {
+  const { user } = useAuth();
   const [plans, setPlans] = useState([]);
   const [plansError, setPlansError] = useState('');
-  const [isLoadingPlans, setIsLoadingPlans] = useState(true);
+  const [isLoadingPlans, setIsLoadingPlans] = useState(() => Boolean(user));
   const [nutrition, setNutrition] = useState(null);
   const [activeWorkout, setActiveWorkout] = useState(null);
   const [currentExerciseIdx, setCurrentExerciseIdx] = useState(0);
@@ -30,8 +32,15 @@ export const FitnessTracker = () => {
   const [newMealCalories, setNewMealCalories] = useState('');
 
   useEffect(() => {
-    loadFitnessData();
-  }, []);
+    if (user) {
+      setIsLoadingPlans(true);
+      loadFitnessData();
+    } else {
+      setPlans([]);
+      setNutrition(null);
+      setIsLoadingPlans(false);
+    }
+  }, [user?.id]);
 
   const loadFitnessData = async () => {
     const [plansResult, nutritionResult] = await Promise.allSettled([
@@ -136,6 +145,32 @@ export const FitnessTracker = () => {
       console.error('Add meal error:', err);
     }
   };
+
+  if (!user) {
+    return (
+      <div className="space-y-6 animate-fadeIn">
+        <div className="app-card rounded-3xl glass-panel border border-slate-800 p-6 sm:p-8 text-center max-w-xl mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-4">
+            <Dumbbell className="w-6 h-6" />
+          </div>
+          <h2 className="text-xl font-bold text-white mb-2">Fitness &amp; Fuel</h2>
+          <p className="text-sm text-slate-300 mb-2">
+            Create an account to start your 7-day free trial and unlock guided workouts and nutrition tracking.
+          </p>
+          <p className="text-xs text-slate-400 mb-6">
+            No card is needed to start your 7-day free trial.
+          </p>
+          <button
+            type="button"
+            onClick={() => onRequestAuth?.('Create an account to start your 7-day free trial and unlock guided workouts and nutrition tracking.', 'register')}
+            className="min-h-[48px] px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-600/25 transition-colors"
+          >
+            Create Account — Start 7-Day Trial
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-fadeIn">

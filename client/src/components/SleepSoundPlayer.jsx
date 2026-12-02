@@ -20,8 +20,16 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { triggerHaptic } from '../utils/appMode.js';
 
-export const SleepSoundPlayer = ({ onOpenUpgrade }) => {
+export const SleepSoundPlayer = ({ onOpenUpgrade, onRequestAuth, hasVipAccess }) => {
   const { user } = useAuth();
+  const isTrialActive = (() => {
+    if (!user || user.username === 'demo' || (user.isPro && user.subscriptionStatus === 'active')) return false;
+    const ends = Date.parse(user.trialEndsAt || '');
+    return Number.isFinite(ends) && ends > Date.now();
+  })();
+  const canPlayVipSounds = typeof hasVipAccess === 'boolean'
+    ? hasVipAccess
+    : Boolean((user?.isPro && user?.subscriptionStatus === 'active') || isTrialActive);
   const { 
     sleepTrack, 
     sleepTimerMinutes, 
@@ -123,8 +131,10 @@ export const SleepSoundPlayer = ({ onOpenUpgrade }) => {
 
   const handleSelectSound = (sound) => {
     triggerHaptic(10);
-    if (sound.isVip && !user?.isPro) {
-      if (onOpenUpgrade) {
+    if (sound.isVip && !canPlayVipSounds) {
+      if (!user && onRequestAuth) {
+        onRequestAuth('Create an account to start your 7-day free trial and unlock VIP sounds.', 'register');
+      } else if (onOpenUpgrade) {
         onOpenUpgrade();
       }
       return;
@@ -134,12 +144,13 @@ export const SleepSoundPlayer = ({ onOpenUpgrade }) => {
       stopSleepSound();
     } else {
       startSleepSound(sound.id, selectedDuration);
-      // Log session
-      api.logSleepSession({
-        soundId: sound.id,
-        soundTitle: sound.title,
-        durationMinutes: selectedDuration
-      }).catch(err => console.warn('Sleep log notice:', err));
+      if (user) {
+        api.logSleepSession({
+          soundId: sound.id,
+          soundTitle: sound.title,
+          durationMinutes: selectedDuration
+        }).catch(err => console.warn('Sleep log notice:', err));
+      }
     }
   };
 
@@ -257,7 +268,7 @@ export const SleepSoundPlayer = ({ onOpenUpgrade }) => {
               className={`cursor-pointer rounded-2xl p-5 border transition-all duration-300 relative group overflow-hidden ${
                 isPlaying
                   ? 'glass-card border-indigo-500 shadow-xl shadow-indigo-500/10 ring-2 ring-indigo-500/50'
-                  : sound.isVip && !user?.isPro
+                  : sound.isVip && !canPlayVipSounds
                   ? 'bg-gradient-to-br from-amber-500/5 via-slate-900/60 to-slate-950 border-amber-500/30 hover:border-amber-400'
                   : 'bg-slate-900/60 hover:bg-slate-800/60 border-slate-800/80 hover:border-slate-700'
               }`}
@@ -281,13 +292,13 @@ export const SleepSoundPlayer = ({ onOpenUpgrade }) => {
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
                     isPlaying 
                       ? 'bg-indigo-600 text-white' 
-                      : sound.isVip && !user?.isPro
+                      : sound.isVip && !canPlayVipSounds
                       ? 'bg-amber-500/20 text-amber-300 group-hover:bg-amber-500 group-hover:text-slate-950'
                       : 'bg-slate-800 text-slate-400 group-hover:text-white'
                   }`}>
                     {isPlaying ? (
                       <Square className="w-3.5 h-3.5 fill-white" />
-                    ) : sound.isVip && !user?.isPro ? (
+                    ) : sound.isVip && !canPlayVipSounds ? (
                       <Lock className="w-3.5 h-3.5" />
                     ) : (
                       <Play className="w-3.5 h-3.5 ml-0.5 fill-current" />

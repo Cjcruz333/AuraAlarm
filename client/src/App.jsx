@@ -1011,10 +1011,18 @@ export default function App() {
         )}
 
         {/* TAB 3: SLEEP AID SOUND GENERATOR */}
-        {activeTab === 'sleep' && <SleepSoundPlayer onOpenUpgrade={openSubscription} />}
+        {activeTab === 'sleep' && (
+          <SleepSoundPlayer
+            onOpenUpgrade={openSubscription}
+            onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)}
+            hasVipAccess={hasActiveSubscription(user)}
+          />
+        )}
 
         {/* TAB 3: FITNESS & NUTRITION */}
-        {activeTab === 'fitness' && <FitnessTracker />}
+        {activeTab === 'fitness' && (
+          <FitnessTracker onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)} />
+        )}
 
         {/* TAB 4: LOCATION REMINDERS */}
         {activeTab === 'location' && (

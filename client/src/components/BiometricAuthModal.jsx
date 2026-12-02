@@ -375,6 +375,9 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
         {/* TAB: REGISTER */}
         {tab === 'register' && !user && (
           <form onSubmit={handleStandardRegister} className="space-y-4">
+            <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs text-indigo-200">
+              Creating an account starts your <strong>7-day free trial</strong> — no card is needed to start.
+            </div>
             <div>
               <label className="block text-xs font-semibold text-slate-400 mb-1">Username</label>
               <input

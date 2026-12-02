@@ -551,6 +551,23 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               </div>
             )}
 
+            {/* Guest 7-Day Trial Callout */}
+            {!user && (
+              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/35 text-sm">
+                <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-indigo-500/20 flex items-center justify-center text-indigo-300">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div className="flex-1 min-w-0 text-left">
+                  <p className="font-bold text-white leading-tight">
+                    7-Day Free Trial Starts When You Create an Account
+                  </p>
+                  <p className="text-xs text-indigo-200/80 mt-0.5">
+                    No card is needed to start your 7-day free trial. Basic alarms, World Clock, and Stopwatch stay free for guests.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* 7-Day Free Trial Banner */}
             {isTrialActive && trialDaysLeft !== null && (
               <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-500/15 to-teal-500/10 border border-emerald-500/40 text-sm">
@@ -1254,13 +1271,13 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               {!user ? (
                 <div className="p-4 rounded-2xl bg-indigo-950/60 border border-indigo-500/40 space-y-3 text-center">
                   <p className="text-xs sm:text-sm text-indigo-100 font-medium">
-                    Sign in or create an account to activate VIP membership and save your subscription.
+                    Creating an account starts your 7-day free trial (no card needed to start), or sign in to subscribe and save your VIP membership.
                   </p>
                   <button
                     type="button"
                     onClick={() => {
                       onClose?.();
-                      onRequestAuth?.('Sign in or create an account to upgrade to VIP.', 'register');
+                      onRequestAuth?.('Create an account to start your 7-day free trial — no card is needed to start.', 'register');
                     }}
                     className="w-full min-h-[48px] flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/30"
                   >
