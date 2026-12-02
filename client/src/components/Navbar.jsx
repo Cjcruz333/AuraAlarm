@@ -74,14 +74,12 @@ export const Navbar = ({
   // Compute a clean short user name, stripping email domain and limiting length
   const shortName = (() => {
     if (!user) return '';
-    if (user.name && user.name.trim()) {
-      return user.name.trim().split(/\s+/)[0];
+    const candidate = (user.name && user.name.trim()) || user.username || user.email || '';
+    const firstToken = candidate.trim().split(/\s+/)[0] || '';
+    if (firstToken.includes('@')) {
+      return firstToken.split('@')[0] || 'Friend';
     }
-    const raw = user.username || user.email || '';
-    if (raw.includes('@')) {
-      return raw.split('@')[0];
-    }
-    return raw || 'Friend';
+    return firstToken || 'Friend';
   })();
 
   const navItems = [
@@ -134,25 +132,40 @@ export const Navbar = ({
   // Show App download/install buttons only on Desktop/Android browsers (hide completely in Android APK and on iPhone/iPad)
   const showAppButton = !isIOS && !isAndroidNative && !isAppMode;
 
+  const appSubtitle = user
+    ? `${formattedDate} • ${greeting}, ${shortName} • ${formattedTime}`
+    : `${formattedDate} • ${formattedTime}`;
+
   if (isAppMode) {
     return (
       <header className="sticky top-0 z-40 w-full border-b border-slate-800/80 app-top-bar app-chrome">
         <div className="max-w-3xl mx-auto px-4">
-          <div className="flex items-center justify-between gap-2 h-14 w-full min-w-0">
-            {/* Left: Current Screen Title */}
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2 min-h-[60px] py-1.5 w-full min-w-0">
+            {/* Left: Current Screen Title & Live Date/Greeting/Clock Subtitle */}
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
               <img
                 src="/icons/icon.svg"
                 alt="AuraAlarm"
-                className="w-7 h-7 rounded-lg shrink-0 shadow-sm shadow-indigo-500/20"
+                className="w-8 h-8 rounded-xl shrink-0 shadow-sm shadow-indigo-500/20"
               />
-              <h1 className="app-title-text text-white truncate">
-                {screenTitle}
-              </h1>
+              <div className="min-w-0 flex-1 overflow-hidden">
+                <h1 className="app-title-text text-white truncate">
+                  {screenTitle}
+                </h1>
+                <p
+                  className="flex items-center gap-1 text-[11px] leading-[15px] text-slate-400 font-medium min-w-0 max-w-full whitespace-nowrap overflow-hidden"
+                  title={appSubtitle}
+                >
+                  <span className="truncate min-w-0">
+                    {user ? `${formattedDate} • ${greeting}, ${shortName}` : formattedDate}
+                  </span>
+                  <span className="shrink-0">• {formattedTime}</span>
+                </p>
+              </div>
             </div>
 
-            {/* Right: ONLY VIP/Crown button + Avatar button */}
-            <div className="flex items-center gap-2 shrink-0">
+            {/* Right: ONLY VIP/Crown button + Avatar button (44px+ tap targets) */}
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -160,7 +173,7 @@ export const Navbar = ({
                   onOpenUpgrade();
                 }}
                 aria-label="Membership and VIP"
-                className={`min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-3 rounded-xl text-xs font-extrabold border transition-transform ${
+                className={`min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-2.5 rounded-xl text-xs font-extrabold border transition-transform ${
                   user?.isPro
                     ? 'bg-amber-500/20 border-amber-400/60 text-amber-300'
                     : isTrialActive
@@ -183,7 +196,7 @@ export const Navbar = ({
                   onOpenAccountSheet ? onOpenAccountSheet() : onOpenBiometrics();
                 }}
                 aria-label="Account menu"
-                className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-xl focus:outline-none"
+                className="min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center rounded-xl focus:outline-none"
               >
                 <div className="relative w-9 h-9 rounded-full overflow-hidden border-2 border-slate-700 bg-slate-800 flex items-center justify-center text-xs font-bold text-indigo-300">
                   {user?.lovedOne?.photoUrl ? (
@@ -193,7 +206,7 @@ export const Navbar = ({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span>{(user?.name?.[0] || user?.username?.[0] || 'A').toUpperCase()}</span>
+                    <span>{(shortName?.[0] || user?.name?.[0] || user?.username?.[0] || 'A').toUpperCase()}</span>
                   )}
                   {user?.isPro && (
                     <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-amber-500 flex items-center justify-center">
