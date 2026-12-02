@@ -23,7 +23,7 @@ const SettingCard = ({ icon: Icon, title, children }) => (
 
 const selectClassName = 'w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500';
 
-export const SettingsPage = () => {
+export const SettingsPage = ({ onOpenAuth }) => {
   const { user, logout } = useAuth();
   const isAppMode = useAppMode();
   const {
@@ -96,6 +96,23 @@ export const SettingsPage = () => {
       )}
 
       <SettingCard icon={LogOut} title={t('Account')}>
+        {!user ? (
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-white">Guest Mode</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Alarms and settings stay on this device. Sign in to sync alarms, get email alerts, and back up to the cloud.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => { triggerHaptic(10); onOpenAuth?.('register'); }}
+              className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-indigo-600/25"
+            >
+              Sign in / Create account
+            </button>
+          </div>
+        ) : (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs text-slate-400">{t('Signed in as')}</p>
@@ -110,6 +127,7 @@ export const SettingsPage = () => {
             {t('Sign Out')}
           </button>
         </div>
+        )}
       </SettingCard>
 
       <SettingCard icon={Globe2} title={t('Language')}>
@@ -185,8 +203,21 @@ export const SettingsPage = () => {
         </select>
       </SettingCard>
 
-      {user && (
-        <SettingCard icon={Trash2} title={t('Account & Data')}>
+      <SettingCard icon={Trash2} title={t('Account & Data')}>
+        {!user ? (
+          <div className="space-y-3">
+            <p className="text-xs text-slate-300">
+              Your local alarms are stored on this device. Sign in or create an account to enable cloud backup across devices.
+            </p>
+            <button
+              type="button"
+              onClick={() => { triggerHaptic(10); onOpenAuth?.('register'); }}
+              className="rounded-xl bg-indigo-600/20 border border-indigo-500/40 px-4 py-2.5 text-xs font-bold text-indigo-300 hover:bg-indigo-600 hover:text-white transition-colors"
+            >
+              Sign in for cloud backup
+            </button>
+          </div>
+        ) : (
           <div className="space-y-3">
             <p className="text-xs text-slate-300">
               Permanently delete your account, alarms, location reminders, and uploaded photos from our database.
@@ -200,8 +231,8 @@ export const SettingsPage = () => {
               {isDeleting ? 'Deleting account...' : 'Delete my account'}
             </button>
           </div>
-        </SettingCard>
-      )}
+        )}
+      </SettingCard>
 
       {/* About & Legal List (Material 3 rows) */}
       <SettingCard icon={Info} title="About & Legal">

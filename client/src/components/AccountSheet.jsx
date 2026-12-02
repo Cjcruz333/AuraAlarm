@@ -10,7 +10,8 @@ import {
   History,
   User,
   ChevronRight,
-  LogOut
+  LogOut,
+  LogIn
 } from 'lucide-react';
 import { BottomSheet } from './BottomSheet.jsx';
 import { api } from '../services/api.js';
@@ -56,13 +57,35 @@ export const AccountSheet = ({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={user?.name || user?.username || 'Account'}
-      subtitle={user?.email || 'Manage profile, membership & support'}
+      title={user ? (user.name || user.username || 'Account') : 'Guest Mode'}
+      subtitle={user ? (user.email || 'Manage profile, membership & support') : 'Sign in to sync alarms & unlock cloud features'}
       icon={User}
       isAppMode
     >
       <div className="space-y-3">
-        {/* Profile Card */}
+        {/* Profile Card or Guest Sign-in Prompt */}
+        {!user ? (
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-indigo-950/70 to-slate-900 border border-indigo-500/35 space-y-3">
+            <div>
+              <p className="text-[15px] font-bold text-white">You are using Guest Mode</p>
+              <p className="text-[12px] text-slate-300 mt-0.5">
+                Alarms created right now stay saved on this device. Sign in or create an account anytime to back up and sync — no local alarms will be lost.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic(10);
+                onClose();
+                onOpenAccountModal();
+              }}
+              className="w-full min-h-[48px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-md shadow-indigo-600/30"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Sign in / Create account</span>
+            </button>
+          </div>
+        ) : (
         <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center gap-3.5">
           <div className="w-12 h-12 rounded-2xl overflow-hidden border border-slate-700 shrink-0 bg-slate-800 flex items-center justify-center text-base font-bold text-indigo-300">
             {user?.lovedOne?.photoUrl ? (
@@ -86,6 +109,7 @@ export const AccountSheet = ({
             )}
           </div>
         </div>
+        )}
 
         {/* Trial / Membership Status */}
         <button
@@ -185,27 +209,29 @@ export const AccountSheet = ({
           <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
         </button>
 
-        {/* Security & Account Credentials */}
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic(10);
-            onClose();
-            onOpenAccountModal();
-          }}
-          className="m3-list-row w-full text-left bg-slate-900/80 border border-slate-800 hover:bg-slate-800/80"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
-              <Fingerprint className="w-5 h-5" />
-            </span>
-            <div className="min-w-0">
-              <span className="block text-[14px] font-bold text-white truncate">Account &amp; Biometric Lock</span>
-              <span className="block text-[12px] text-slate-400 truncate">Sign-in security &amp; profile details</span>
+        {/* Security & Account Credentials (signed in only) */}
+        {user && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(10);
+              onClose();
+              onOpenAccountModal();
+            }}
+            className="m3-list-row w-full text-left bg-slate-900/80 border border-slate-800 hover:bg-slate-800/80"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                <Fingerprint className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-[14px] font-bold text-white truncate">Account &amp; Biometric Lock</span>
+                <span className="block text-[12px] text-slate-400 truncate">Sign-in security &amp; profile details</span>
+              </div>
             </div>
-          </div>
-          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
-        </button>
+            <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+          </button>
+        )}
 
         {/* Owner / Admin Portal (Admin only) */}
         {user?.isAdmin && onOpenAdmin && (
@@ -316,7 +342,7 @@ export const AccountSheet = ({
         </button>
 
         {/* Sign Out */}
-        {onLogout && (
+        {user && onLogout && (
           <button
             type="button"
             onClick={() => {

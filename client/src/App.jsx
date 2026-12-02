@@ -13,7 +13,8 @@ import {
   Volume2,
   Crown,
   Shield,
-  Mail
+  Mail,
+  Moon
 } from 'lucide-react';
 import { useAuth } from './context/AuthContext.jsx';
 import { useAlarm } from './context/AlarmContext.jsx';
@@ -46,6 +47,12 @@ import { AndroidAlarmPermissionModal } from './components/AndroidAlarmPermission
 import { nativeAlarmService } from './services/nativeAlarm.js';
 import { useSettings } from './context/SettingsContext.jsx';
 import { useAppMode, triggerHaptic } from './utils/appMode.js';
+import {
+  createGuestAlarm,
+  updateGuestAlarm,
+  toggleGuestAlarm,
+  deleteGuestAlarm
+} from './utils/guestStorage.js';
 import { BottomTabBar } from './components/BottomTabBar.jsx';
 import { AccountSheet } from './components/AccountSheet.jsx';
 import { AlarmListSkeleton, AppBootSkeleton } from './components/Skeletons.jsx';
@@ -93,6 +100,7 @@ export default function App() {
   const {
     alarms,
     alarmsLoading,
+    setAlarms,
     loadAlarms,
     testAlarm,
     milestoneToast,
@@ -154,6 +162,7 @@ export default function App() {
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState(() => resetToken ? 'reset' : 'login');
+  const [authPromptMessage, setAuthPromptMessage] = useState('');
 
   const SCREEN_TITLES = {
     alarms: t('Alarms'),
@@ -311,9 +320,14 @@ export default function App() {
     };
   }, [shouldCheckReferralReminder, user?.id, user?.proExpiresAt]);
 
-  const openAuth = (tab = 'login') => {
+  const openAuth = (tab = 'login', promptMsg = '') => {
+    setAuthPromptMessage(promptMsg || '');
     setAuthModalTab(user ? 'account' : tab);
     setIsBiometricModalOpen(true);
+  };
+
+  const requestAuthForFeature = (promptMsg, tab = 'register') => {
+    openAuth(tab, promptMsg);
   };
 
   const handlePasswordResetComplete = () => {
@@ -325,14 +339,14 @@ export default function App() {
   };
 
   const openSubscription = () => {
-    if (user) {
-      setIsUpgradeModalOpen(true);
-    } else {
-      openAuth('register');
-    }
+    setIsUpgradeModalOpen(true);
   };
 
   const handleOpenStreakShare = () => {
+    if (!user) {
+      requestAuthForFeature('Sign in to share your wake streak milestone.', 'register');
+      return;
+    }
     if (!hasActiveSubscription(user)) {
       openSubscription();
       return;
@@ -340,10 +354,10 @@ export default function App() {
     setIsShareModalOpen(true);
   };
 
-  // Alarm Handlers
+  // Alarm Handlers (Guests store locally; signed-in users keep existing subscription/trial flow)
   const handleOpenAddAlarm = () => {
     audioEngine.unlockAudio();
-    if (isPreview) {
+    if (user && isPreview) {
       openSubscription();
       return;
     }
@@ -353,7 +367,7 @@ export default function App() {
 
   const handleOpenEditAlarm = (alarm) => {
     audioEngine.unlockAudio();
-    if (isPreview) {
+    if (user && isPreview) {
       openSubscription();
       return;
     }
@@ -363,7 +377,7 @@ export default function App() {
 
   const handleSetAlarmForCountry = (countryItem) => {
     audioEngine.unlockAudio();
-    if (isPreview) {
+    if (user && isPreview) {
       openSubscription();
       return;
     }
@@ -379,6 +393,15 @@ export default function App() {
   const handleSaveAlarm = async (alarmData) => {
     audioEngine.unlockAudio();
     console.log('[App] 💾 handleSaveAlarm called with data:', alarmData);
+    if (!user) {
+      if (alarmData.id) {
+        setAlarms(updateGuestAlarm(alarmData.id, alarmData));
+      } else {
+        setAlarms(createGuestAlarm(alarmData));
+        trackAlarmCreated();
+      }
+      return;
+    }
     if (isPreview) {
       openSubscription();
       return;
@@ -401,7 +424,7 @@ export default function App() {
   const handleToggleAlarm = async (id) => {
     audioEngine.unlockAudio();
     console.log('[App] 🔄 handleToggleAlarm called for alarm ID:', id);
-    if (isPreview) {
+    if (user && isPreview) {
       openSubscription();
       return;
     }
@@ -409,6 +432,10 @@ export default function App() {
       try {
         await requestNotificationPermission();
       } catch (e) {}
+    }
+    if (!user) {
+      setAlarms(toggleGuestAlarm(id));
+      return;
     }
     try {
       await api.toggleAlarm(id);
@@ -419,7 +446,7 @@ export default function App() {
   };
 
   const handleToggleAmPm = async (id) => {
-    if (isPreview) {
+    if (user && isPreview) {
       openSubscription();
       return;
     }
@@ -431,6 +458,10 @@ export default function App() {
     // Flip by 12 hours: e.g. 01:57 -> 13:57, 13:57 -> 01:57
     h = (h + 12) % 24;
     const newTime = `${String(h).padStart(2, '0')}:${mStr || '00'}`;
+    if (!user) {
+      setAlarms(updateGuestAlarm(id, { ...target, time: newTime }));
+      return;
+    }
     try {
       await api.updateAlarm(id, { ...target, time: newTime });
       loadAlarms();
@@ -440,11 +471,15 @@ export default function App() {
   };
 
   const handleDeleteAlarm = async (id) => {
-    if (isPreview) {
+    if (user && isPreview) {
       openSubscription();
       return;
     }
     if (!confirm('Are you sure you want to delete this alarm?')) return;
+    if (!user) {
+      setAlarms(deleteGuestAlarm(id));
+      return;
+    }
     try {
       await api.deleteAlarm(id);
       loadAlarms();
@@ -465,22 +500,6 @@ export default function App() {
     return (
       <div className="min-h-screen bg-[#0a0d14] text-slate-100 flex items-center justify-center">
         <p className="text-sm text-slate-400">Checking your account...</p>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-[#0a0d14] text-slate-100 font-sans">
-        <AppSplash isAppMode={isAppMode} />
-        <BiometricAuthModal
-          isOpen
-          canClose={false}
-          onClose={() => setIsBiometricModalOpen(false)}
-          initialTab={resetToken ? 'reset' : 'login'}
-          resetToken={resetToken}
-          onResetComplete={handlePasswordResetComplete}
-        />
       </div>
     );
   }
@@ -563,7 +582,7 @@ export default function App() {
             </button>
           </div>
         </div>
-      ) : isPreview ? (
+      ) : user && isPreview ? (
         <div className="bg-indigo-950/90 border-b border-indigo-500/30">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
@@ -715,10 +734,14 @@ export default function App() {
         
         {/* TAB 1: ALARMS */}
         {activeTab === 'alarms' && (
-          <div className="space-y-6 sm:space-y-8 animate-fadeIn">
-            
-            {/* Public Landing Section for Unauthenticated Visitors */}
-            {!user && (
+          <div className="space-y-5 sm:space-y-8 animate-fadeIn">
+            {/* Concise 1-line summary on first screen */}
+            <p className="text-xs sm:text-sm text-slate-400 font-medium">
+              Smart alarm clock with sleep soundscapes, a global world clock, and local alarms saved right on your device.
+            </p>
+
+            {/* Public Landing Section for Unauthenticated Web Visitors (hidden in app-mode) */}
+            {!user && !isAppMode && (
               <div className="rounded-3xl glass-panel border border-indigo-500/30 p-6 sm:p-10 bg-gradient-to-br from-indigo-950/60 via-slate-950 to-slate-900/90 shadow-2xl relative overflow-hidden">
                 <div className="max-w-3xl">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-semibold mb-4">
@@ -994,15 +1017,22 @@ export default function App() {
         {activeTab === 'fitness' && <FitnessTracker />}
 
         {/* TAB 4: LOCATION REMINDERS */}
-        {activeTab === 'location' && <LocationReminders />}
+        {activeTab === 'location' && (
+          <LocationReminders onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)} />
+        )}
 
         {/* TAB 5: DASHBOARD & STREAKS */}
         {activeTab === 'stats' && (
-          <DashboardStats onOpenShare={handleOpenStreakShare} />
+          <DashboardStats
+            onOpenShare={handleOpenStreakShare}
+            onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)}
+          />
         )}
 
         {/* TAB 6: LOVED ONE PEACE OF MIND */}
-        {activeTab === 'peace' && <LovedOnePeaceOfMind />}
+        {activeTab === 'peace' && (
+          <LovedOnePeaceOfMind onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)} />
+        )}
 
         {activeTab === 'referrals' && (
           <ReferralRewards
@@ -1012,7 +1042,7 @@ export default function App() {
         )}
 
         {activeTab === 'stopwatch' && <Stopwatch />}
-        {activeTab === 'settings' && <SettingsPage />}
+        {activeTab === 'settings' && <SettingsPage onOpenAuth={(tab) => openAuth(tab || 'register')} />}
 
         </div>
       </main>
@@ -1080,10 +1110,11 @@ export default function App() {
       {/* Biometric Security Modal */}
       <BiometricAuthModal
         isOpen={isBiometricModalOpen}
-        onClose={() => setIsBiometricModalOpen(false)}
+        onClose={() => { setIsBiometricModalOpen(false); setAuthPromptMessage(''); }}
         initialTab={authModalTab}
         resetToken={resetToken}
         onResetComplete={handlePasswordResetComplete}
+        promptMessage={authPromptMessage}
       />
 
       {/* Feedback & Direct Support Modal (okeke12347@gmail.com) */}
@@ -1116,6 +1147,7 @@ export default function App() {
         isOpen={isUpgradeModalOpen}
         onClose={() => setIsUpgradeModalOpen(false)}
         onOpenAdmin={user?.isAdmin ? () => setIsAdminModalOpen(true) : undefined}
+        onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)}
       />
 
       {/* Owner / Admin Payment Proof Verification Modal */}

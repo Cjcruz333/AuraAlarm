@@ -67,7 +67,7 @@ const POPULAR_BANKS = [
 
 const FIDELITY_ACCOUNT_NUMBER = '3004543080';
 
-export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin }) => {
+export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth }) => {
   const { user, setUser, refreshUser } = useAuth();
   const isAppMode = useAppMode();
   
@@ -163,19 +163,25 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin }) => {
 
   // Check if current user already has a pending payment proof submitted + trial info
   useEffect(() => {
-    if (isOpen) {
-      api.getSubscriptionStatus().then(res => {
-        if (res.subscriptionStatus === 'pending_verification' && res.pendingProof) {
-          setPendingProof(res.pendingProof);
-        } else {
-          setPendingProof(null);
-        }
-        setIsTrialActive(!!res.isFreeTrialActive);
-        setTrialDaysLeft(res.trialDaysLeft ?? null);
-        setTrialEndsAt(res.trialEndsAt ?? null);
-      }).catch(() => {});
+    if (!isOpen) return;
+    if (!user) {
+      setPendingProof(null);
+      setIsTrialActive(false);
+      setTrialDaysLeft(null);
+      setTrialEndsAt(null);
+      return;
     }
-  }, [isOpen]);
+    api.getSubscriptionStatus().then(res => {
+      if (res.subscriptionStatus === 'pending_verification' && res.pendingProof) {
+        setPendingProof(res.pendingProof);
+      } else {
+        setPendingProof(null);
+      }
+      setIsTrialActive(!!res.isFreeTrialActive);
+      setTrialDaysLeft(res.trialDaysLeft ?? null);
+      setTrialEndsAt(res.trialEndsAt ?? null);
+    }).catch(() => {});
+  }, [isOpen, user]);
 
   const handleCardNumberChange = (val) => {
     const raw = val.replace(/\D/g, '').slice(0, 19);
@@ -1245,6 +1251,24 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin }) => {
               )}
 
               {/* ACTION BUTTON */}
+              {!user ? (
+                <div className="p-4 rounded-2xl bg-indigo-950/60 border border-indigo-500/40 space-y-3 text-center">
+                  <p className="text-xs sm:text-sm text-indigo-100 font-medium">
+                    Sign in or create an account to activate VIP membership and save your subscription.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose?.();
+                      onRequestAuth?.('Sign in or create an account to upgrade to VIP.', 'register');
+                    }}
+                    className="w-full min-h-[48px] flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/30"
+                  >
+                    <span>Sign in / Create account to subscribe</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
               <button
                 type="button"
                 onClick={paymentTab === 'card' ? handleProcessCardPayment : handleSubmitBankProof}
@@ -1265,6 +1289,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin }) => {
                   </>
                 )}
               </button>
+              )}
 
               <div className="flex flex-col sm:flex-row items-center justify-between pt-1 text-[10px] text-slate-400 gap-2">
                 <span className="flex items-center gap-1">

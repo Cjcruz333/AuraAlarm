@@ -7,11 +7,13 @@ import { notificationService } from '../services/notificationService.js';
 import { WORLD_COUNTRIES } from './WorldClock.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAlarm } from '../context/AlarmContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { BottomSheet } from './BottomSheet.jsx';
 import { useAppMode } from '../utils/appMode.js';
 
 export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
   const isAppMode = useAppMode();
+  const { user } = useAuth();
   const { clockFormat, defaultAlarmSound, formatTime } = useSettings();
   const { alarms, notificationPermission, requestNotificationPermission } = useAlarm();
   const [alarmId, setAlarmId] = useState(alarmToEdit?.id || null);
@@ -245,6 +247,10 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!user) {
+      setPhotoUrl(URL.createObjectURL(file));
+      return;
+    }
     setUploadingPhoto(true);
     try {
       const res = await api.uploadPhoto(file);
@@ -261,6 +267,12 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
   const handleAudioUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!user) {
+      setCustomSoundUrl(URL.createObjectURL(file));
+      setSoundName(file.name);
+      setSoundId('custom_uploaded');
+      return;
+    }
     setUploadingAudio(true);
     try {
       const res = await api.uploadAlarmSound(file);

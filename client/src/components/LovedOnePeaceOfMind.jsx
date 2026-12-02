@@ -15,7 +15,7 @@ import {
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 
-export const LovedOnePeaceOfMind = () => {
+export const LovedOnePeaceOfMind = ({ onRequestAuth }) => {
   const { user, updateLovedOne } = useAuth();
   const [name, setName] = useState('');
   const [relationship, setRelationship] = useState('Partner');
@@ -39,10 +39,13 @@ export const LovedOnePeaceOfMind = () => {
       setNotifyOnWake(user.lovedOne.notifyOnWake !== false);
       setShareLocation(user.lovedOne.shareLocation !== false);
     }
-    loadPings();
+    if (user) {
+      loadPings();
+    }
   }, [user]);
 
   const loadPings = async () => {
+    if (!user) return;
     try {
       const res = await api.getLovedOnePings();
       setPings(res.pings || []);
@@ -108,6 +111,29 @@ export const LovedOnePeaceOfMind = () => {
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 3000);
   };
+
+  if (!user) {
+    return (
+      <div className="space-y-6 animate-fadeIn">
+        <div className="app-card rounded-3xl glass-panel border border-slate-800 p-6 sm:p-8 text-center max-w-xl mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-pink-500/15 border border-pink-500/30 text-pink-400 flex items-center justify-center mx-auto mb-4">
+            <Heart className="w-6 h-6" />
+          </div>
+          <h2 className="text-xl font-bold text-white mb-2">Loved-One Greetings &amp; Sync</h2>
+          <p className="text-sm text-slate-300 mb-6">
+            Sign in to sync loved-one greetings, wake photos, and peace-of-mind check-in alerts across your devices.
+          </p>
+          <button
+            type="button"
+            onClick={() => onRequestAuth?.('Sign in to sync loved-one greetings and check-ins across devices.', 'register')}
+            className="min-h-[48px] px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-600/25 transition-colors"
+          >
+            Sign in / Create account
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-fadeIn">

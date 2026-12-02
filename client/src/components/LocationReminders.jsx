@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api.js';
 import { cryptoService } from '../services/cryptoService.js';
+import { useAuth } from '../context/AuthContext.jsx';
 
-export const LocationReminders = () => {
+export const LocationReminders = ({ onRequestAuth }) => {
+  const { user } = useAuth();
   const [reminders, setReminders] = useState([]);
   const [isAdding, setIsAdding] = useState(false);
   const [title, setTitle] = useState('');
@@ -27,10 +29,15 @@ export const LocationReminders = () => {
   const [simulatedAlert, setSimulatedAlert] = useState(null);
 
   useEffect(() => {
-    loadReminders();
-  }, []);
+    if (user) {
+      loadReminders();
+    } else {
+      setReminders([]);
+    }
+  }, [user?.id]);
 
   const loadReminders = async () => {
+    if (!user) return;
     try {
       const res = await api.getLocationReminders();
       setReminders(res.reminders || []);
@@ -107,6 +114,29 @@ export const LocationReminders = () => {
       console.error('Proximity test error:', err);
     }
   };
+
+  if (!user) {
+    return (
+      <div className="space-y-6 animate-fadeIn">
+        <div className="app-card rounded-3xl glass-panel border border-slate-800 p-6 sm:p-8 text-center max-w-xl mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 flex items-center justify-center mx-auto mb-4">
+            <MapPin className="w-6 h-6" />
+          </div>
+          <h2 className="text-xl font-bold text-white mb-2">Location &amp; Email Reminders</h2>
+          <p className="text-sm text-slate-300 mb-6">
+            Sign in to get personalised reminders by email and save location arrival alerts to your account.
+          </p>
+          <button
+            type="button"
+            onClick={() => onRequestAuth?.('Sign in to get personalised reminders by email.', 'register')}
+            className="min-h-[48px] px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-600/25 transition-colors"
+          >
+            Sign in / Create account
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-fadeIn">

@@ -7,6 +7,12 @@ import { alarmLogService } from '../services/alarmLogService.js';
 import confetti from 'canvas-confetti';
 import { useAuth } from './AuthContext.jsx';
 import { useSettings } from './SettingsContext.jsx';
+import {
+  loadGuestAlarms,
+  saveGuestAlarms,
+  getImportableGuestAlarms,
+  clearGuestAlarms
+} from '../utils/guestStorage.js';
 
 // Robust time normalizer supporting 24h ('06:30', '18:45') and 12h ('6:30 AM', '06:30 PM')
 export const normalizeTime = (t) => {
@@ -50,6 +56,7 @@ export const AlarmProvider = ({ children }) => {
   const [notificationPermission, setNotificationPermission] = useState('default');
 
   const lastTriggeredMinuteRef = useRef('');
+  const importingGuestRef = useRef(false);
 
   useEffect(() => {
     notificationService.registerServiceWorker();
@@ -115,7 +122,7 @@ export const AlarmProvider = ({ children }) => {
     }
   }, [alarms, ringingAlarm]);
 
-  // Load private alarm data when account has an active subscription or 7-day free trial.
+  // Load alarms: local guest alarms when signed out, or import + load cloud alarms when signed in with active access.
   useEffect(() => {
     const trialEndsAt = Date.parse(user?.trialEndsAt || '');
     const isTrialActive = !!user && user.username !== 'demo' && !(user.isPro && user.subscriptionStatus === 'active') && Number.isFinite(trialEndsAt) && trialEndsAt > Date.now();
@@ -128,8 +135,45 @@ export const AlarmProvider = ({ children }) => {
         (Number.isFinite(expiresAt) && expiresAt > Date.now())
       );
 
+    if (!user) {
+      setAlarms(loadGuestAlarms());
+      setAlarmsLoading(false);
+      return;
+    }
+
     if (isTrialActive || hasPaidSubscription) {
-      loadAlarms();
+      const pendingGuest = getImportableGuestAlarms();
+      if (pendingGuest.length > 0 && !importingGuestRef.current) {
+        importingGuestRef.current = true;
+        (async () => {
+          const remaining = [];
+          let importedCount = 0;
+          for (const g of pendingGuest) {
+            try {
+              const { id: _gid, isDefaultSample: _ds, ...rest } = g;
+              if (typeof rest.photoUrl === 'string' && rest.photoUrl.startsWith('blob:')) rest.photoUrl = '';
+              if (typeof rest.customSoundUrl === 'string' && rest.customSoundUrl.startsWith('blob:')) rest.customSoundUrl = '';
+              await api.createAlarm(rest);
+              importedCount += 1;
+            } catch (err) {
+              console.warn('Guest alarm import failed for item, keeping locally:', err);
+              remaining.push(g);
+            }
+          }
+          if (remaining.length === 0) {
+            clearGuestAlarms();
+          } else {
+            saveGuestAlarms(remaining);
+          }
+          await loadAlarms();
+          if (importedCount > 0) {
+            showMilestoneToast(`✅ Imported ${importedCount} local alarm${importedCount > 1 ? 's' : ''} into your account.`);
+          }
+          importingGuestRef.current = false;
+        })();
+      } else {
+        loadAlarms();
+      }
     } else {
       setAlarms([{
         id: 'preview-alarm',
@@ -406,8 +450,9 @@ export const AlarmProvider = ({ children }) => {
       // ignore
     }
 
-    // Call server to record dismissal & ping loved one
-    if (current?.id) {
+    // Call server to record dismissal & ping loved one when signed in with cloud alarm
+    const isGuestAlarm = !user || String(current?.id || '').startsWith('guest-');
+    if (current?.id && !isGuestAlarm) {
       try {
         await api.dismissAlarm(current.id, { locationName: 'Home Base' });
       } catch (err) {
@@ -415,7 +460,11 @@ export const AlarmProvider = ({ children }) => {
       }
     }
 
-    showMilestoneToast('✨ Rise & Conquer! Daily streak updated and loved one notified.');
+    showMilestoneToast(
+      isGuestAlarm
+        ? '✨ Alarm dismissed! Sign in anytime to track daily streaks & sync alerts.'
+        : '✨ Rise & Conquer! Daily streak updated and loved one notified.'
+    );
   };
 
   // Sleep Aid controls

@@ -5,10 +5,12 @@ import { api } from '../services/api.js';
 import { trackSignUp, trackTrialStarted } from '../services/analytics.js';
 import { BottomSheet } from './BottomSheet.jsx';
 import { useAppMode } from '../utils/appMode.js';
+import { getImportableGuestAlarms } from '../utils/guestStorage.js';
 
-export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', resetToken = '', onResetComplete, canClose = true }) => {
+export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', resetToken = '', onResetComplete, canClose = true, promptMessage = '' }) => {
   const { user, login, register, logout } = useAuth();
   const isAppMode = useAppMode();
+  const pendingGuestCount = !user ? getImportableGuestAlarms().length : 0;
   const [tab, setTab] = useState(initialTab);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -152,6 +154,18 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
             </button>
           )}
         </div>
+
+        {promptMessage && !user && (
+          <div className="mb-4 p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-xs text-indigo-200 font-medium">
+            {promptMessage}
+          </div>
+        )}
+
+        {pendingGuestCount > 0 && (
+          <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200">
+            Your <strong>{pendingGuestCount}</strong> local alarm{pendingGuestCount > 1 ? 's' : ''} will be imported into your account automatically when you sign in.
+          </div>
+        )}
 
         {!canClose && !isAppMode && (
           <section className="mb-5">

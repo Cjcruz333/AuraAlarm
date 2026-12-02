@@ -13,14 +13,20 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api.js';
 import { CardGridSkeleton } from './Skeletons.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
-export const DashboardStats = ({ onOpenShare }) => {
+export const DashboardStats = ({ onOpenShare, onRequestAuth }) => {
+  const { user } = useAuth();
   const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(user));
 
   useEffect(() => {
-    loadStats();
-  }, []);
+    if (user) {
+      loadStats();
+    } else {
+      setLoading(false);
+    }
+  }, [user?.id]);
 
   const loadStats = async () => {
     try {
@@ -49,6 +55,23 @@ export const DashboardStats = ({ onOpenShare }) => {
 
   return (
     <div className="space-y-8 animate-fadeIn">
+      {!user && (
+        <div className="app-card rounded-2xl border border-indigo-500/35 bg-indigo-950/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-white">Cloud Backup &amp; Synced Stats</p>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Sign in to enable cloud backup and track your circadian metrics across devices.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onRequestAuth?.('Sign in to enable cloud backup for your wake history and alarms.', 'register')}
+            className="shrink-0 min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+          >
+            Sign in / Create account
+          </button>
+        </div>
+      )}
       
       {/* Banner */}
       <div className="rounded-3xl glass-panel border border-slate-800 p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">

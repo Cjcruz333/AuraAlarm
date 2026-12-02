@@ -134,7 +134,7 @@ export const Navbar = ({
 
   const appSubtitle = user
     ? `${greeting}, ${shortName} • ${formattedDate} • ${formattedTime}`
-    : `${formattedDate} • ${formattedTime}`;
+    : `${greeting} • ${formattedDate} • ${formattedTime}`;
 
   if (isAppMode) {
     return (
@@ -152,24 +152,22 @@ export const Navbar = ({
                 <h1 className="app-title-text text-white truncate">
                   {screenTitle}
                 </h1>
-                {user ? (
-                  <>
-                    <p
-                      className="flex items-center gap-1 text-[12px] leading-[16px] text-slate-300 font-medium min-w-0 max-w-full whitespace-nowrap overflow-hidden"
-                      title={appSubtitle}
-                    >
+                <p
+                  className="flex items-center gap-1 text-[12px] leading-[16px] text-slate-300 font-medium min-w-0 max-w-full whitespace-nowrap overflow-hidden"
+                  title={appSubtitle}
+                >
+                  {user ? (
+                    <>
                       <span className="shrink-0">{greeting},</span>
                       <span className="truncate min-w-0">{shortName}</span>
-                    </p>
-                    <p className="text-[11px] leading-[14px] text-slate-400 font-medium truncate whitespace-nowrap block max-w-full">
-                      {formattedDate} • {formattedTime}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-[11px] leading-[15px] text-slate-400 font-medium truncate whitespace-nowrap block max-w-full">
-                    {formattedDate} • {formattedTime}
-                  </p>
-                )}
+                    </>
+                  ) : (
+                    <span className="shrink-0">{greeting}</span>
+                  )}
+                </p>
+                <p className="text-[11px] leading-[14px] text-slate-400 font-medium truncate whitespace-nowrap block max-w-full">
+                  {formattedDate} • {formattedTime}
+                </p>
               </div>
             </div>
 
@@ -254,13 +252,13 @@ export const Navbar = ({
               </div>
               <p
                 className="text-[11px] sm:text-xs text-slate-400 font-medium truncate block max-w-full"
-                title={user ? `${greeting}, ${user.name || user.email || shortName}` : formattedTime}
+                title={user ? `${greeting}, ${user.name || user.email || shortName}` : `${greeting} • ${formattedTime}`}
               >
                 <span className="hidden sm:inline">{formattedDate} • </span>
                 <span className="text-slate-200 font-semibold truncate">
-                  {user ? `${greeting}, ${shortName}` : formattedTime}
+                  {user ? `${greeting}, ${shortName}` : greeting}
                 </span>
-                {user && <span className="hidden sm:inline"> • {formattedTime}</span>}
+                <span className="hidden sm:inline"> • {formattedTime}</span>
               </p>
             </div>
           </div>
@@ -459,6 +457,19 @@ export const Navbar = ({
 
             {isMobileMenuOpen && (
               <div className="absolute right-0 top-full mt-2 w-72 max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-950 p-2.5 shadow-2xl z-50">
+                {!user && (
+                  <button
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      onOpenBiometrics();
+                    }}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2.5 mb-1.5 rounded-xl text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-500 transition-colors shadow-sm"
+                  >
+                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                    <span>Sign in / Create account</span>
+                  </button>
+                )}
+
                 {/* Download Android APK prominent in hamburger menu */}
                 {showAppButton && (
                   <a
