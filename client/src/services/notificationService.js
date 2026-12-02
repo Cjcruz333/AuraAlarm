@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { nativeAlarmService } from './nativeAlarm.js';
+import { getLocalGreeting } from '../utils/greeting.js';
 
 const ALARM_CHANNEL_ID = 'aura-alarms-v2';
 const REMINDER_CHANNEL_ID = 'aura-reminders-v2';
@@ -383,10 +384,9 @@ class NotificationService {
     if (permission !== 'granted') return;
 
     const title = `⏰ ${alarm?.label || 'AuraAlarm Wake-Up Call'} (${alarm?.time || 'Now'})`;
-    const currentHour = new Date().getHours();
-    const timeGreeting = currentHour < 12 ? 'Good morning' : currentHour < 17 ? 'Good afternoon' : 'Good evening';
+    const timeGreeting = getLocalGreeting(new Date());
     let body = alarm?.customMessage || `${timeGreeting}! Time to rise and shine.`;
-    if (/good morning/i.test(body) && currentHour >= 12) {
+    if (/good morning/i.test(body) && timeGreeting !== 'Good morning') {
       body = body.replace(/good morning/i, timeGreeting);
     }
 

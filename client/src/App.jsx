@@ -48,6 +48,7 @@ import { AndroidAlarmPermissionModal } from './components/AndroidAlarmPermission
 import { nativeAlarmService } from './services/nativeAlarm.js';
 import { useSettings } from './context/SettingsContext.jsx';
 import { useAppMode, triggerHaptic } from './utils/appMode.js';
+import { getLocalGreeting } from './utils/greeting.js';
 import {
   createGuestAlarm,
   updateGuestAlarm,
@@ -871,7 +872,7 @@ export default function App() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-bold text-white truncate">
-                            Good morning, champion!
+                            {getLocalGreeting(currentTime)}, champion!
                           </p>
                           <p className="text-[11px] text-slate-400 truncate">
                             Loved-one greeting ready · &ldquo;Today is yours&rdquo;
@@ -949,7 +950,7 @@ export default function App() {
                     Minimalist Smart Alarms
                   </h1>
                   <p className="text-sm text-slate-300">
-                    Wake up greeting your special someone, accompanied by adaptive time greetings ("Good morning", "Good afternoon", or "Good evening"), custom personal media chimes, and instant loved-one peace-of-mind alerts.
+                    Wake up greeting your special someone, accompanied by adaptive time greetings (&ldquo;Good night&rdquo;, &ldquo;Good morning&rdquo;, &ldquo;Good afternoon&rdquo;, or &ldquo;Good evening&rdquo; — currently &ldquo;{t(getLocalGreeting(currentTime))}&rdquo;), custom personal media chimes, and instant loved-one peace-of-mind alerts.
                   </p>
                 </div>
 

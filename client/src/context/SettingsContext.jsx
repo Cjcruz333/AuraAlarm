@@ -103,7 +103,7 @@ export const SettingsProvider = ({ children }) => {
       return new Intl.DateTimeFormat(LOCALE_BY_LANGUAGE[language] || LOCALE_BY_LANGUAGE.en, {
         hour: '2-digit',
         minute: '2-digit',
-        hour12: clockFormat === '12h'
+        hourCycle: clockFormat === '12h' ? 'h12' : 'h23'
       }).format(date);
     }
   }), [language, clockFormat, defaultAlarmSound, snoozeDurationMinutes]);

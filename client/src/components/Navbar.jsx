@@ -31,6 +31,7 @@ import { alarmLogService } from '../services/alarmLogService.js';
 import { trackDownloadAppClick } from '../services/analytics.js';
 import { api } from '../services/api.js';
 import { triggerHaptic } from '../utils/appMode.js';
+import { getLocalGreeting } from '../utils/greeting.js';
 import { BottomSheet } from './BottomSheet.jsx';
 
 export const Navbar = ({
@@ -95,11 +96,7 @@ export const Navbar = ({
     month: 'short',
     day: 'numeric'
   });
-  const greeting = currentTime.getHours() < 12
-    ? t('Good morning')
-    : currentTime.getHours() < 17
-      ? t('Good afternoon')
-      : t('Good evening');
+  const greeting = t(getLocalGreeting(currentTime));
 
   // Compute a clean short user name, stripping email domain and limiting length
   const shortName = (() => {

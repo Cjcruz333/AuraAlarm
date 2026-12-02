@@ -1,15 +1,10 @@
+import { getLocalGreeting } from '../utils/greeting.js';
+
 // Web Speech API Voice Greeting Service
 
 class SpeechService {
-  getTimeBasedGreeting() {
-    const hour = new Date().getHours();
-    if (hour >= 4 && hour < 12) {
-      return 'Good morning';
-    } else if (hour >= 12 && hour < 17) {
-      return 'Good afternoon';
-    } else {
-      return 'Good evening';
-    }
+  getTimeBasedGreeting(date = new Date()) {
+    return getLocalGreeting(date);
   }
 
   speakGreeting(userName = '', lovedOneName = '', customMessage = '') {

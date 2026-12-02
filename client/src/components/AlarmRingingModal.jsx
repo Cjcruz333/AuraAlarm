@@ -6,12 +6,13 @@ import { useSettings } from '../context/SettingsContext.jsx';
 import { speechService } from '../services/speechService.js';
 import { api } from '../services/api.js';
 import { audioEngine } from '../services/audioService.js';
+import { getLocalGreeting } from '../utils/greeting.js';
 
 export const AlarmRingingModal = () => {
-  const { ringingAlarm, snoozeAlarm, dismissAlarm } = useAlarm();
+  const { ringingAlarm, snoozeAlarm, dismissAlarm, currentTime } = useAlarm();
   const { user } = useAuth();
   const { t, formatTime, snoozeDurationMinutes } = useSettings();
-  const [greeting, setGreeting] = useState('');
+  const greeting = getLocalGreeting(currentTime);
   const [audioStatus, setAudioStatus] = useState({ state: audioEngine.audioState, detail: '' });
 
   useEffect(() => {
@@ -20,13 +21,6 @@ export const AlarmRingingModal = () => {
     });
     return unsubscribe;
   }, []);
-
-  useEffect(() => {
-    if (ringingAlarm) {
-      const timeGreeting = speechService.getTimeBasedGreeting();
-      setGreeting(timeGreeting);
-    }
-  }, [ringingAlarm]);
 
   const handleDismiss = () => {
     console.log('[AlarmRingingModal] 🛑 Dismiss button clicked by user');
@@ -56,13 +50,19 @@ export const AlarmRingingModal = () => {
     'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&auto=format&fit=crop&q=80');
 
   const lovedOneName = ringingAlarm.lovedOneName || user?.lovedOne?.name || 'Someone Special';
-  const rawMessage = ringingAlarm.customMessage || user?.lovedOne?.message || `${greeting || 'Good day'}! Today holds limitless possibilities.`;
+  const rawMessage = ringingAlarm.customMessage || user?.lovedOne?.message || `${greeting}! Today holds limitless possibilities.`;
 
-  // Dynamically adapt greeting if it's afternoon or evening
-  const currentPeriod = greeting.includes('morning') ? 'Morning' : greeting.includes('afternoon') ? 'Afternoon' : 'Evening';
+  // Dynamically adapt greeting and period label if it's night, afternoon, or evening
+  const currentPeriod = greeting === 'Good night'
+    ? 'Night'
+    : greeting === 'Good morning'
+      ? 'Morning'
+      : greeting === 'Good afternoon'
+        ? 'Afternoon'
+        : 'Evening';
   const customMessage = (() => {
-    if (!rawMessage) return `${greeting || 'Good day'}! Have a wonderful day!`;
-    if (/good morning/i.test(rawMessage) && greeting && !greeting.toLowerCase().includes('morning')) {
+    if (!rawMessage) return `${greeting}! Have a wonderful day!`;
+    if (/good morning/i.test(rawMessage) && greeting !== 'Good morning') {
       return rawMessage.replace(/good morning/i, greeting);
     }
     return rawMessage;
@@ -84,14 +84,14 @@ export const AlarmRingingModal = () => {
         
         {/* Dynamic Time Greeting Badge */}
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-sm font-semibold mb-6 animate-bounce">
-          {greeting.includes('morning') ? (
+          {greeting === 'Good morning' ? (
             <Sunrise className="w-4 h-4 text-amber-400" />
-          ) : greeting.includes('afternoon') ? (
+          ) : greeting === 'Good afternoon' ? (
             <Sun className="w-4 h-4 text-amber-400" />
           ) : (
             <Moon className="w-4 h-4 text-indigo-400" />
           )}
-          <span>{greeting}, {user?.name?.split(' ')[0] || 'Champion'}!</span>
+          <span>{t(greeting)}, {user?.name?.split(' ')[0] || 'Champion'}!</span>
         </div>
 
         {/* Current Alarm Time Display */}
