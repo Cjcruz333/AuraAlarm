@@ -251,7 +251,8 @@ html.app-mode .m3-switch--on .m3-switch-thumb {
   transform: translateX(20px);
 }
 
-/* Material 3 List Row */
+/* Material 3 List Row (shared across web sheets & app mode) */
+.m3-list-row,
 html.app-mode .m3-list-row {
   min-height: 56px;
   padding: 12px 16px;

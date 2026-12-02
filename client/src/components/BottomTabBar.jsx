@@ -19,17 +19,17 @@ import { triggerHaptic } from '../utils/appMode.js';
 const PRIMARY_TABS = [
   { id: 'alarms', labelKey: 'Alarms', icon: Bell },
   { id: 'world', labelKey: 'World Clock', shortLabel: 'World', icon: Globe },
-  { id: 'sleep', labelKey: 'Sleep', icon: Moon },
-  { id: 'fitness', labelKey: 'Fitness', icon: Activity }
+  { id: 'sleep', labelKey: 'Sleep Aid', shortLabel: 'Sleep', icon: Moon },
+  { id: 'peace', labelKey: 'Loved One', icon: Heart }
 ];
 
 const MORE_SECTIONS = [
+  { id: 'fitness', labelKey: 'Fitness & Fuel', desc: 'Guided workouts & nutrition tracking', icon: Activity, color: 'text-amber-400 bg-amber-500/15' },
   { id: 'location', labelKey: 'Location Alerts', desc: 'Arrival & departure geofence pings', icon: MapPin, color: 'text-emerald-400 bg-emerald-500/15' },
-  { id: 'stats', labelKey: 'Dashboard', desc: 'Wake streaks & circadian trends', icon: BarChart3, color: 'text-amber-400 bg-amber-500/15' },
-  { id: 'peace', labelKey: 'Loved One', desc: 'Photo wake cards & check-in alerts', icon: Heart, color: 'text-pink-400 bg-pink-500/15' },
+  { id: 'stats', labelKey: 'Dashboard', desc: 'Wake streaks & circadian trends', icon: BarChart3, color: 'text-indigo-400 bg-indigo-500/15' },
   { id: 'referrals', labelKey: 'Refer & Earn', desc: 'Invite friends & unlock rewards', icon: Gift, color: 'text-violet-400 bg-violet-500/15' },
   { id: 'stopwatch', labelKey: 'Stopwatch', desc: 'Precision timer & lap splits', icon: Timer, color: 'text-cyan-400 bg-cyan-500/15' },
-  { id: 'settings', labelKey: 'Settings', desc: 'Language, sound, clock & legal', icon: Settings, color: 'text-indigo-400 bg-indigo-500/15' }
+  { id: 'settings', labelKey: 'Settings', desc: 'Language, sound, clock & legal', icon: Settings, color: 'text-sky-400 bg-sky-500/15' }
 ];
 
 export const BottomTabBar = ({
@@ -67,14 +67,14 @@ export const BottomTabBar = ({
               >
                 <span
                   className={`flex items-center justify-center w-12 h-7 rounded-full transition-colors duration-200 ${
-                    active ? 'bg-indigo-500/25 text-indigo-300' : 'text-slate-400'
+                    active ? 'bg-indigo-500/25 text-indigo-300' : 'text-slate-300'
                   }`}
                 >
                   <Icon className={`w-[18px] h-[18px] ${active ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />
                 </span>
                 <span
-                  className={`text-[11px] leading-[14px] font-semibold truncate max-w-full ${
-                    active ? 'text-indigo-300 font-bold' : 'text-slate-400'
+                  className={`text-xs leading-4 font-semibold truncate max-w-full ${
+                    active ? 'text-indigo-300 font-bold' : 'text-slate-300'
                   }`}
                 >
                   {displayLabel}
@@ -95,14 +95,14 @@ export const BottomTabBar = ({
           >
             <span
               className={`flex items-center justify-center w-12 h-7 rounded-full transition-colors duration-200 ${
-                isMoreActive || isMoreOpen ? 'bg-indigo-500/25 text-indigo-300' : 'text-slate-400'
+                isMoreActive || isMoreOpen ? 'bg-indigo-500/25 text-indigo-300' : 'text-slate-300'
               }`}
             >
               <LayoutGrid className={`w-[18px] h-[18px] ${isMoreActive || isMoreOpen ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />
             </span>
             <span
-              className={`text-[11px] leading-[14px] font-semibold truncate max-w-full ${
-                isMoreActive || isMoreOpen ? 'text-indigo-300 font-bold' : 'text-slate-400'
+              className={`text-xs leading-4 font-semibold truncate max-w-full ${
+                isMoreActive || isMoreOpen ? 'text-indigo-300 font-bold' : 'text-slate-300'
               }`}
             >
               {t('More')}
@@ -143,11 +143,11 @@ export const BottomTabBar = ({
                     <Icon className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
-                    <span className="block text-[14px] font-bold text-white truncate">{t(item.labelKey)}</span>
-                    <span className="block text-[12px] text-slate-400 truncate">{item.desc}</span>
+                    <span className="block text-sm font-bold text-white truncate">{t(item.labelKey)}</span>
+                    <span className="block text-sm text-slate-300 truncate">{item.desc}</span>
                   </div>
                 </div>
-                <ChevronRight className={`w-4 h-4 shrink-0 ${active ? 'text-indigo-300' : 'text-slate-500'}`} />
+                <ChevronRight className={`w-4 h-4 shrink-0 ${active ? 'text-indigo-300' : 'text-slate-400'}`} />
               </button>
             );
           })}

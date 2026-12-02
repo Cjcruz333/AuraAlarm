@@ -77,17 +77,17 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
               >
                 {isPM ? <Moon className="w-3 h-3 text-indigo-400" /> : <Sun className="w-3 h-3 text-amber-400" />}
                 <span>{isPM ? 'PM' : 'AM'}</span>
-                <span className="text-[10px] opacity-75 font-normal ml-0.5">⇄ Switch</span>
+                <span className="text-xs font-normal ml-0.5 text-slate-200">⇄ Switch</span>
               </button>
             )}
           </div>
 
           {/* Next Ring Countdown Badge */}
-          <p className="text-xs font-semibold text-amber-300/90 mb-2 flex items-center gap-1.5">
+          <p className="text-xs font-semibold text-amber-300 mb-2 flex items-center gap-1.5">
             <span>{countdownText}</span>
           </p>
 
-          <h3 className="text-base font-semibold text-slate-200 truncate mb-2">
+          <h3 className="text-base font-semibold text-slate-100 truncate mb-2">
             {alarm.label || t('Alarm')}
           </h3>
 
@@ -98,10 +98,10 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
               return (
                 <span
                   key={day}
-                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
+                  className={`text-xs font-semibold px-2 py-0.5 rounded-md ${
                     isSelected
-                      ? 'bg-indigo-600/30 text-indigo-300 border border-indigo-500/40'
-                      : 'bg-slate-800/40 text-slate-500'
+                      ? 'bg-indigo-600/30 text-indigo-200 border border-indigo-500/40'
+                      : 'bg-slate-800/60 text-slate-300'
                   }`}
                 >
                   {day}
@@ -111,7 +111,7 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
           </div>
 
           {/* Meta badges: Sound & Loved One */}
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800/80 border border-slate-700/60">
               <Volume2 className="w-3.5 h-3.5 text-indigo-400" />
               <span className="truncate max-w-[140px]">{alarm.soundName || t('Gentle Dawn Chimes')}</span>

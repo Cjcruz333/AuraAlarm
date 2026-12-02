@@ -173,14 +173,14 @@ export const WorldClock = ({ onSetAlarmForCountry }) => {
 
           {/* Local Device Clock Card */}
           <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-700/80 text-left min-w-[260px] shadow-xl">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+            <span className="text-xs font-bold text-slate-300 uppercase tracking-wider block mb-1">
               Your Current Location & Time
             </span>
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-indigo-300 truncate max-w-[170px]">
                 📍 {localTimezone}
               </span>
-              <span className="flex items-center gap-1 text-[11px] text-amber-400 font-semibold">
+              <span className="flex items-center gap-1 text-xs text-amber-300 font-semibold">
                 {localInfo.isDay ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-indigo-300" />}
                 {localInfo.isDay ? 'Day' : 'Night'}
               </span>
@@ -188,7 +188,7 @@ export const WorldClock = ({ onSetAlarmForCountry }) => {
             <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono my-1 tracking-tight">
               {localInfo.timeStr}
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-xs text-slate-300">
               {localInfo.dateStr}
             </div>
           </div>
@@ -224,7 +224,7 @@ export const WorldClock = ({ onSetAlarmForCountry }) => {
                       <span className="text-2xl" role="img" aria-label={item.country}>{item.flag}</span>
                       <div>
                         <h3 className="text-sm font-bold text-white">{item.city}</h3>
-                        <span className="text-[11px] text-slate-400 block">{item.country} • {item.utc}</span>
+                        <span className="text-xs text-slate-300 block">{item.country} • {item.utc}</span>
                       </div>
                     </div>
 
@@ -236,7 +236,7 @@ export const WorldClock = ({ onSetAlarmForCountry }) => {
                       </span>
                       <button
                         onClick={() => togglePin(item.timezone)}
-                        className="p-1 rounded-lg text-slate-500 hover:text-rose-400 transition-colors"
+                        className="p-1 rounded-lg text-slate-300 hover:text-rose-400 transition-colors"
                         title="Remove Pin"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -248,15 +248,15 @@ export const WorldClock = ({ onSetAlarmForCountry }) => {
                     <span className="text-3xl font-extrabold text-white font-mono tracking-tight block">
                       {zInfo.timeStr}
                     </span>
-                    <div className="flex items-center justify-between text-xs text-slate-400 mt-1">
+                    <div className="flex items-center justify-between text-xs text-slate-300 mt-1">
                       <span>{zInfo.dateStr}</span>
-                      <span className="text-indigo-400 font-semibold">{diffText}</span>
+                      <span className="text-indigo-300 font-semibold">{diffText}</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-500 font-mono">{item.timezone}</span>
+                  <span className="text-xs text-slate-300 font-mono">{item.timezone}</span>
                   <button
                     onClick={() => onSetAlarmForCountry && onSetAlarmForCountry(item)}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white text-xs font-bold transition-all"
@@ -328,9 +328,9 @@ export const WorldClock = ({ onSetAlarmForCountry }) => {
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="text-xl shrink-0" role="img" aria-label={item.country}>{item.flag}</span>
                   <div className="min-w-0">
-                    <span className="text-xs font-bold text-white block truncate">{item.city}</span>
-                    <span className="text-[10px] text-slate-400 block truncate">{item.country}</span>
-                    <span className="text-[11px] font-mono text-indigo-300 font-semibold">{zInfo.timeStr.slice(0, 5)} {zInfo.timeStr.slice(-2)}</span>
+                    <span className="text-sm font-bold text-white block truncate">{item.city}</span>
+                    <span className="text-xs text-slate-300 block truncate">{item.country}</span>
+                    <span className="text-xs font-mono text-indigo-300 font-semibold">{zInfo.timeStr.slice(0, 5)} {zInfo.timeStr.slice(-2)}</span>
                   </div>
                 </div>
 
@@ -340,7 +340,7 @@ export const WorldClock = ({ onSetAlarmForCountry }) => {
                     className={`p-1.5 rounded-lg text-xs font-bold transition-all ${
                       isPinned
                         ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                        : 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'
+                        : 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700'
                     }`}
                     title={isPinned ? 'Pinned to Top' : 'Pin to Top'}
                   >
@@ -349,7 +349,7 @@ export const WorldClock = ({ onSetAlarmForCountry }) => {
 
                   <button
                     onClick={() => onSetAlarmForCountry && onSetAlarmForCountry(item)}
-                    className="text-[10px] text-indigo-400 hover:text-indigo-300 underline font-semibold"
+                    className="text-xs text-indigo-300 hover:text-indigo-200 underline font-semibold"
                   >
                     Set Alarm
                   </button>

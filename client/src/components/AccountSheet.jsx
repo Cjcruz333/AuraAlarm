@@ -11,7 +11,8 @@ import {
   User,
   ChevronRight,
   LogOut,
-  LogIn
+  LogIn,
+  Smartphone
 } from 'lucide-react';
 import { BottomSheet } from './BottomSheet.jsx';
 import { api } from '../services/api.js';
@@ -29,10 +30,13 @@ export const AccountSheet = ({
   onOpenStreak,
   onOpenShare,
   onOpenFeedback,
+  onOpenInstall,
+  showInstallOption = false,
   onOpenAdmin,
   onOpenAccountModal,
   onOpenSettings,
-  onLogout
+  onLogout,
+  isAppMode = true
 }) => {
   const [showAlarmHistory, setShowAlarmHistory] = useState(false);
   const [alarmLogs, setAlarmLogs] = useState([]);
@@ -48,7 +52,7 @@ export const AccountSheet = ({
   const membershipLabel = user?.isPro
     ? (user.proBadge || 'PRO VIP Active')
     : isTrialActive
-      ? `Free Trial · ${trialDaysLeft}d remaining`
+      ? `Trial: ${trialDaysLeft} day${trialDaysLeft !== 1 ? 's' : ''} left`
       : isTrialExpired
         ? 'Trial Expired — Upgrade to restore'
         : !user
@@ -62,7 +66,7 @@ export const AccountSheet = ({
       title={user ? (user.name || user.username || 'Account') : 'Guest Mode'}
       subtitle={user ? (user.email || 'Manage profile, membership & support') : 'Sign in to sync alarms & unlock cloud features'}
       icon={User}
-      isAppMode
+      isAppMode={isAppMode}
     >
       <div className="space-y-3">
         {/* Profile Card or Guest Sign-in Prompt */}
@@ -136,11 +140,11 @@ export const AccountSheet = ({
               <Crown className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <span className="block text-[14px] font-bold text-white truncate">Membership &amp; Trial</span>
-              <span className="block text-[12px] text-slate-300 truncate">{membershipLabel}</span>
+              <span className="block text-sm font-bold text-white truncate">Membership &amp; Trial</span>
+              <span className="block text-xs text-slate-300 truncate">{membershipLabel}</span>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+          <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
         </button>
 
         {/* Daily Wake Streak */}
@@ -158,13 +162,13 @@ export const AccountSheet = ({
               <Flame className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <span className="block text-[14px] font-bold text-white truncate">
-                {user?.streak || 7} Day Wake Streak
+              <span className="block text-sm font-bold text-white truncate">
+                🔥 {user?.streak || 7}-day streak
               </span>
-              <span className="block text-[12px] text-slate-400 truncate">Open circadian dashboard</span>
+              <span className="block text-xs text-slate-300 truncate">Open circadian dashboard</span>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
         </button>
 
         {/* Share Streak */}
@@ -182,11 +186,11 @@ export const AccountSheet = ({
               <Share2 className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <span className="block text-[14px] font-bold text-white truncate">Share Milestone</span>
-              <span className="block text-[12px] text-slate-400 truncate">Download or post your wake streak</span>
+              <span className="block text-sm font-bold text-white truncate">Share Milestone</span>
+              <span className="block text-xs text-slate-300 truncate">Download or post your wake streak</span>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
         </button>
 
         {/* Direct Support / Mail */}
@@ -204,12 +208,36 @@ export const AccountSheet = ({
               <Mail className="w-5 h-5" />
             </span>
             <div className="min-w-0">
-              <span className="block text-[14px] font-bold text-white truncate">Support &amp; Feedback</span>
-              <span className="block text-[12px] text-slate-400 truncate selectable-text">okeke12347@gmail.com</span>
+              <span className="block text-sm font-bold text-white truncate">Support &amp; Feedback</span>
+              <span className="block text-xs text-slate-300 truncate selectable-text">okeke12347@gmail.com</span>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
         </button>
+
+        {/* Install Mobile App (when running on web browser) */}
+        {showInstallOption && onOpenInstall && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(10);
+              onClose();
+              onOpenInstall();
+            }}
+            className="m3-list-row w-full text-left bg-slate-900/80 border border-slate-800 hover:bg-slate-800/80"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-300 flex items-center justify-center shrink-0">
+                <Smartphone className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-sm font-bold text-white truncate">Install Mobile App</span>
+                <span className="block text-xs text-slate-300 truncate">Add AuraAlarm to your home screen</span>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
+        )}
 
         {/* Security & Account Credentials (signed in only) */}
         {user && (

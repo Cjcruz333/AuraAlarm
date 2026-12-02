@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Clock3, Globe2, LogOut, Settings2, Volume2, Trash2, Info, Mail, ShieldCheck, FileText, ExternalLink, ChevronRight } from 'lucide-react';
+import { Bell, Clock3, Globe2, LogOut, Settings2, Volume2, Trash2, Info, Mail, ShieldCheck, FileText, ExternalLink, ChevronRight, Share2, Smartphone } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { SUPPORTED_LANGUAGES } from '../i18n.js';
@@ -23,7 +23,7 @@ const SettingCard = ({ icon: Icon, title, children }) => (
 
 const selectClassName = 'w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500';
 
-export const SettingsPage = ({ onOpenAuth }) => {
+export const SettingsPage = ({ onOpenAuth, onOpenShare, onOpenFeedback, onOpenInstall, showInstallOption = false }) => {
   const { user, logout } = useAuth();
   const isAppMode = useAppMode();
   const {
@@ -232,6 +232,60 @@ export const SettingsPage = ({ onOpenAuth }) => {
             </button>
           </div>
         )}
+      </SettingCard>
+
+      {/* App & Support Actions */}
+      <SettingCard icon={Share2} title="Support & Sharing">
+        <div className="divide-y divide-slate-800/80 -mx-2">
+          {onOpenShare && (
+            <button
+              type="button"
+              onClick={() => { triggerHaptic(10); onOpenShare(); }}
+              className="m3-list-row w-full flex items-center justify-between px-3 py-3.5 hover:bg-slate-800/60 rounded-xl transition-colors text-left"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Share2 className="w-4 h-4 text-indigo-300 shrink-0" />
+                <div>
+                  <span className="block text-sm font-medium text-white">Share Milestone</span>
+                  <span className="block text-xs text-slate-300">Share your wake streak with friends</span>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+            </button>
+          )}
+          {onOpenFeedback && (
+            <button
+              type="button"
+              onClick={() => { triggerHaptic(10); onOpenFeedback(); }}
+              className="m3-list-row w-full flex items-center justify-between px-3 py-3.5 hover:bg-slate-800/60 rounded-xl transition-colors text-left"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Mail className="w-4 h-4 text-sky-300 shrink-0" />
+                <div>
+                  <span className="block text-sm font-medium text-white">Send Feedback / Support</span>
+                  <span className="block text-xs text-slate-300">Message the AuraAlarm team directly</span>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+            </button>
+          )}
+          {showInstallOption && onOpenInstall && (
+            <button
+              type="button"
+              onClick={() => { triggerHaptic(10); onOpenInstall(); }}
+              className="m3-list-row w-full flex items-center justify-between px-3 py-3.5 hover:bg-slate-800/60 rounded-xl transition-colors text-left"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Smartphone className="w-4 h-4 text-emerald-300 shrink-0" />
+                <div>
+                  <span className="block text-sm font-medium text-white">Install Mobile App</span>
+                  <span className="block text-xs text-slate-300">Add AuraAlarm to your home screen</span>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+            </button>
+          )}
+        </div>
       </SettingCard>
 
       {/* About & Legal List (Material 3 rows) */}

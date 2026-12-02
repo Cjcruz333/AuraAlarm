@@ -286,7 +286,7 @@ export const SleepSoundPlayer = ({ onOpenUpgrade, onRequestAuth, hasVipAccess })
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-2 py-0.5 rounded-md bg-slate-800">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-300 px-2 py-0.5 rounded-md bg-slate-800">
                     {sound.category}
                   </span>
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
@@ -294,7 +294,7 @@ export const SleepSoundPlayer = ({ onOpenUpgrade, onRequestAuth, hasVipAccess })
                       ? 'bg-indigo-600 text-white' 
                       : sound.isVip && !canPlayVipSounds
                       ? 'bg-amber-500/20 text-amber-300 group-hover:bg-amber-500 group-hover:text-slate-950'
-                      : 'bg-slate-800 text-slate-400 group-hover:text-white'
+                      : 'bg-slate-800 text-slate-300 group-hover:text-white'
                   }`}>
                     {isPlaying ? (
                       <Square className="w-3.5 h-3.5 fill-white" />
@@ -310,12 +310,12 @@ export const SleepSoundPlayer = ({ onOpenUpgrade, onRequestAuth, hasVipAccess })
               <h3 className="text-base font-bold text-white mb-1">
                 {sound.title}
               </h3>
-              <p className="text-xs text-slate-400 line-clamp-2">
+              <p className="text-sm text-slate-300 line-clamp-2">
                 {sound.desc}
               </p>
 
               {/* Sound frequency badge */}
-              <div className="mt-4 pt-3 border-t border-slate-800/60 flex items-center justify-between text-[11px] text-slate-400">
+              <div className="mt-4 pt-3 border-t border-slate-800/60 flex items-center justify-between text-xs text-slate-300">
                 <span>Natural Synthesized Audio</span>
                 {isPlaying && (
                   <span className="flex items-center gap-1 text-emerald-400 font-medium">

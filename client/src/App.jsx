@@ -14,7 +14,8 @@ import {
   Crown,
   Shield,
   Mail,
-  Moon
+  Moon,
+  X
 } from 'lucide-react';
 import { useAuth } from './context/AuthContext.jsx';
 import { useAlarm } from './context/AlarmContext.jsx';
@@ -63,6 +64,28 @@ const getPasswordResetTokenFromHash = () => {
   return route === '#reset-password'
     ? new URLSearchParams(query).get('token') || ''
     : '';
+};
+
+const DISMISSED_BANNERS_KEY = 'aura_dismissed_banners_v1';
+const BANNER_DISMISS_MS = 24 * 60 * 60 * 1000;
+
+const readDismissedBanners = () => {
+  try {
+    const raw = localStorage.getItem(DISMISSED_BANNERS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    const now = Date.now();
+    const active = {};
+    for (const [key, until] of Object.entries(parsed)) {
+      if (typeof until === 'number' && until > now) {
+        active[key] = until;
+      }
+    }
+    return active;
+  } catch {
+    return {};
+  }
 };
 
 const isFreeTrialActive = (user) => {
@@ -163,6 +186,28 @@ export default function App() {
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState(() => resetToken ? 'reset' : 'login');
   const [authPromptMessage, setAuthPromptMessage] = useState('');
+  const [dismissedBanners, setDismissedBanners] = useState(readDismissedBanners);
+
+  const dismissBanner = (bannerKey) => {
+    const next = { ...readDismissedBanners(), [bannerKey]: Date.now() + BANNER_DISMISS_MS };
+    setDismissedBanners(next);
+    try {
+      localStorage.setItem(DISMISSED_BANNERS_KEY, JSON.stringify(next));
+    } catch {}
+  };
+
+  const resurfaceBillingBanners = () => {
+    setDismissedBanners((prev) => {
+      if (!prev.payment_rejected && !prev.trial_ended) return prev;
+      const next = { ...prev };
+      delete next.payment_rejected;
+      delete next.trial_ended;
+      try {
+        localStorage.setItem(DISMISSED_BANNERS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const SCREEN_TITLES = {
     alarms: t('Alarms'),
@@ -339,6 +384,7 @@ export default function App() {
   };
 
   const openSubscription = () => {
+    resurfaceBillingBanners();
     setIsUpgradeModalOpen(true);
   };
 
@@ -512,6 +558,93 @@ export default function App() {
       : 0;
   })();
 
+  const isBannerDismissed = (key) => {
+    const until = dismissedBanners[key];
+    return typeof until === 'number' && until > Date.now();
+  };
+
+  const activeStatusBanner = (() => {
+    const candidates = [];
+
+    if (user?.subscriptionStatus === 'rejected') {
+      candidates.push({
+        key: 'payment_rejected',
+        tone: 'error',
+        Icon: AlertCircle,
+        text: user.rejectionReason
+          ? `Payment not confirmed: ${user.rejectionReason}`
+          : 'Payment not confirmed — resubmit your transfer proof.',
+        actionLabel: 'Resubmit Proof',
+        onAction: openSubscription
+      });
+    }
+
+    if (isTrialExpired) {
+      candidates.push({
+        key: 'trial_ended',
+        tone: 'warning',
+        Icon: Clock,
+        text: '7-day free trial ended — upgrade to keep alarms ringing.',
+        actionLabel: 'Upgrade PRO',
+        onAction: openSubscription
+      });
+    }
+
+    if (user?.subscriptionStatus === 'pending_verification') {
+      candidates.push({
+        key: 'payment_pending',
+        tone: 'warning',
+        Icon: Clock,
+        text: 'Payment proof received — verification takes up to 24 hours.',
+        actionLabel: 'View Proof',
+        onAction: openSubscription
+      });
+    }
+
+    if (isTrialExpiringSoon) {
+      candidates.push({
+        key: 'trial_expiring',
+        tone: 'warning',
+        Icon: Clock,
+        text: 'Your 7-day free trial ends within 24 hours.',
+        actionLabel: 'Upgrade PRO',
+        onAction: openSubscription
+      });
+    }
+
+    if (notificationPermission !== 'granted') {
+      if (notificationPermission !== 'unsupported') {
+        candidates.push({
+          key: 'enable_alerts',
+          tone: 'warning',
+          Icon: Bell,
+          text: notificationPermission === 'denied'
+            ? 'Phone alerts are blocked — allow notifications in browser settings.'
+            : 'Enable alerts so alarms ring on your lock screen.',
+          actionLabel: notificationPermission === 'default' ? 'Enable Alerts' : 'Settings',
+          onAction: notificationPermission === 'default'
+            ? requestNotificationPermission
+            : () => setActiveTab('settings')
+        });
+      } else if (!isAppMode && notificationService.isIOSBrowser() && !notificationService.isStandalonePWA()) {
+        candidates.push({
+          key: 'enable_alerts',
+          tone: 'warning',
+          Icon: Bell,
+          text: 'Add AuraAlarm to your Home Screen to enable iPhone alerts.',
+          actionLabel: 'How to Install',
+          onAction: () => setIsInstallModalOpen(true)
+        });
+      }
+    }
+
+    return candidates.find(b => !isBannerDismissed(b.key)) || null;
+  })();
+
+  const isIOS = typeof window !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent || '') || ((navigator.platform || '') === 'MacIntel' && navigator.maxTouchPoints > 1));
+  const isAndroidNative = typeof window !== 'undefined' && (nativeAlarmService.isAndroidNative() || window.location.protocol === 'capacitor:' || (window.location.hostname === 'localhost' && window.location.port === '') || Boolean(window.Capacitor?.isNativePlatform?.()));
+  const showInstallOption = !isIOS && !isAndroidNative && !isAppMode;
+
   return (
     <div className="min-h-screen bg-[#0a0d14] text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
       <AppSplash isAppMode={isAppMode} />
@@ -531,148 +664,54 @@ export default function App() {
         onOpenAdmin={user?.isAdmin ? () => setIsAdminModalOpen(true) : undefined}
       />
 
-      {/* Trial Expired Alert Banner */}
-      {isTrialExpired ? (
-        <div className="bg-rose-950/95 border-b border-rose-500/50 shadow-lg shadow-rose-950/40">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-rose-500/20 text-rose-300 shrink-0 mt-0.5">
-                <AlertCircle className="w-5 h-5 text-rose-400" />
-              </div>
-              <div>
-                <p className="text-sm font-extrabold text-white flex items-center gap-2">
-                  <span>🚨 7-Day Free Trial Ended — Alarms Paused</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/30 text-rose-200 border border-rose-500/40">ACTION REQUIRED</span>
-                </p>
-                <p className="text-xs text-rose-200/90 mt-0.5">
-                  Your saved alarms will <strong>NOT ring</strong> while your trial is expired. Upgrade to Aura Pro to reactivate all your alarms immediately.
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={openSubscription}
-              className="shrink-0 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-yellow-400 text-slate-950 text-xs font-black shadow-lg shadow-amber-500/20 transition-all hover:scale-105 active:scale-95"
-            >
-              Reactivate My Alarms (Upgrade)
-            </button>
-          </div>
-        </div>
-      ) : isTrialExpiringSoon ? (
-        <div className="bg-amber-950/95 border-b border-amber-500/40 shadow-lg shadow-amber-950/30">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-amber-500/20 text-amber-300 shrink-0 mt-0.5">
-                <Clock className="w-5 h-5 text-amber-400 animate-pulse" />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-white flex items-center gap-2">
-                  <span>⚠️ Free Trial Expires Within 24 Hours</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/30 text-amber-200 border border-amber-500/40">TODAY</span>
-                </p>
-                <p className="text-xs text-amber-200/90 mt-0.5">
-                  Upgrade to Aura Pro now so your scheduled morning alarms continue ringing without interruption.
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={openSubscription}
-              className="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 text-xs font-extrabold hover:from-amber-400 hover:to-yellow-400 shadow-md"
-            >
-              Keep Alarms Active
-            </button>
-          </div>
-        </div>
-      ) : user && isPreview ? (
-        <div className="bg-indigo-950/90 border-b border-indigo-500/30">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-bold text-white">
-                {user?.subscriptionStatus === 'pending_verification' ? 'Payment under review' : 'You’re exploring AuraAlarm preview'}
-              </p>
-              <p className="text-xs text-indigo-200">
-                {user?.subscriptionStatus === 'pending_verification'
-                  ? 'Explore the app while we verify your payment. Your account data and paid features unlock after approval.'
-                  : 'Explore the app before subscribing. Preview data is sample-only; subscribe to save alarms and use account features.'}
+      {/* Single Slim Priority Status Banner (~48px tall) */}
+      {activeStatusBanner && (
+        <div
+          role="status"
+          data-banner-key={activeStatusBanner.key}
+          className={`border-b ${
+            activeStatusBanner.tone === 'error'
+              ? 'bg-rose-950/50 border-rose-500/35 text-rose-100'
+              : 'bg-amber-950/45 border-amber-500/35 text-amber-100'
+          }`}
+        >
+          <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8 min-h-[48px] py-1 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <activeStatusBanner.Icon className={`w-4 h-4 shrink-0 ${activeStatusBanner.tone === 'error' ? 'text-rose-300' : 'text-amber-300'}`} />
+              <p className="text-xs sm:text-sm font-medium truncate">
+                {activeStatusBanner.text}
               </p>
             </div>
-            <button
-              onClick={openSubscription}
-              className="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 text-xs font-extrabold hover:from-amber-400 hover:to-yellow-400"
-            >
-              {user ? 'View Subscription Plans' : 'Create Account to Subscribe'}
-            </button>
-            {user?.subscriptionStatus === 'pending_verification' && (
-              <button
-                onClick={refreshUser}
-                className="shrink-0 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold hover:bg-slate-700"
-              >
-                Refresh Membership
-              </button>
-            )}
-          </div>
-        </div>
-      ) : null}
-
-      {notificationPermission !== 'granted' && (
-        notificationPermission !== 'unsupported' ? (
-          <div className="bg-emerald-950/80 border-b border-emerald-500/30">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-bold text-white">
-                  {notificationPermission === 'denied'
-                    ? '🔕 Phone alarm notifications are blocked'
-                    : '🔔 Enable Lock-Screen & Home-Screen Alerts'}
-                </p>
-                <p className="text-xs text-emerald-200/90">
-                  {notificationPermission === 'denied'
-                    ? 'Allow notifications for AuraAlarm in your phone settings so alarms can ring and show on your screen.'
-                    : 'Allow alerts so your alarm rings loudly and shows on your phone screen even when your phone is locked or on the home screen.'}
-                </p>
-              </div>
-              {notificationPermission === 'default' && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              {activeStatusBanner.actionLabel && (
                 <button
-                  onClick={requestNotificationPermission}
-                  className="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-xs font-extrabold hover:from-emerald-400 hover:to-teal-400 shadow-md shadow-emerald-500/20"
+                  type="button"
+                  onClick={activeStatusBanner.onAction}
+                  className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${
+                    activeStatusBanner.tone === 'error'
+                      ? 'bg-rose-500/25 hover:bg-rose-500/35 text-rose-100 border border-rose-400/40'
+                      : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                  }`}
                 >
-                  Allow Phone Alerts
+                  {activeStatusBanner.actionLabel}
                 </button>
               )}
-            </div>
-          </div>
-        ) : !isAppMode && notificationService.isIOSBrowser() && !notificationService.isStandalonePWA() ? (
-          <div className="bg-indigo-950/80 border-b border-indigo-500/30">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-bold text-white">
-                  📱 Enable iPhone Alarm Alerts & Reminders
-                </p>
-                <p className="text-xs text-indigo-200/85">
-                  On iPhone, tap Safari Share (↑) → <strong>Add to Home Screen</strong>, then open AuraAlarm from your Home Screen to allow phone notifications & alarm reminders.
-                </p>
-              </div>
               <button
-                onClick={() => setIsInstallModalOpen(true)}
-                className="shrink-0 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold"
+                type="button"
+                onClick={() => dismissBanner(activeStatusBanner.key)}
+                aria-label="Dismiss notification banner"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/10 transition-colors"
               >
-                How to Install
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
-        ) : null
-      )}
-
-      {/* Nighttime Alarm Advice Banner */}
-      {alarms.some(a => a && a.active) && (
-        <div className="bg-slate-900/90 border-b border-indigo-500/20 py-2.5 px-4 text-center">
-          <p className="text-xs text-indigo-300 font-medium">
-            🌙 <strong>Tip for tonight:</strong> Keep AuraAlarm open and your phone plugged in tonight. Keep your phone's built-in alarm as a backup.
-          </p>
         </div>
       )}
 
       {/* Habit Milestone / Notification Toast Bar */}
       {milestoneToast && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full animate-fadeIn">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full animate-fadeIn">
           <div className="p-4 rounded-2xl bg-indigo-950/80 border border-indigo-500/40 text-indigo-200 text-xs sm:text-sm font-semibold flex items-center justify-between shadow-xl">
             <div className="flex items-center gap-3">
               <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
@@ -736,7 +775,7 @@ export default function App() {
         {activeTab === 'alarms' && (
           <div className="space-y-5 sm:space-y-7 animate-fadeIn">
             {/* Concise 1-line summary on first screen */}
-            <p className="text-xs sm:text-sm text-slate-400 font-medium">
+            <p className="text-sm text-slate-300 font-medium">
               Smart alarm clock with sleep soundscapes, a global world clock, and local alarms saved right on your device.
             </p>
 
@@ -764,7 +803,7 @@ export default function App() {
                           <Heart className="w-5 h-5 fill-pink-500/30 text-pink-400" />
                         </div>
                         <h3 className="text-sm font-bold text-white mb-1">Loved-One Wake Calls</h3>
-                        <p className="text-xs text-slate-400 leading-relaxed">
+                        <p className="text-sm text-slate-300 leading-relaxed">
                           Wake up to your special someone&apos;s photo and custom spoken morning greeting every day.
                         </p>
                       </div>
@@ -774,7 +813,7 @@ export default function App() {
                           <Moon className="w-5 h-5 text-indigo-400" />
                         </div>
                         <h3 className="text-sm font-bold text-white mb-1">VIP Sleep Aid Sounds</h3>
-                        <p className="text-xs text-slate-400 leading-relaxed">
+                        <p className="text-sm text-slate-300 leading-relaxed">
                           Fall asleep naturally to rain on window, ocean tides, and 528Hz healing frequencies.
                         </p>
                       </div>
@@ -784,7 +823,7 @@ export default function App() {
                           <ShieldCheck className="w-5 h-5 text-emerald-400" />
                         </div>
                         <h3 className="text-sm font-bold text-white mb-1">Encrypted &amp; Reliable</h3>
-                        <p className="text-xs text-slate-400 leading-relaxed">
+                        <p className="text-sm text-slate-300 leading-relaxed">
                           Runs smoothly in your browser with screen wake-lock, loud chimes, and zero clutter.
                         </p>
                       </div>
@@ -933,68 +972,15 @@ export default function App() {
               </div>
             )}
 
-            {/* Direct Monetization / VIP Member Callout */}
-            {user?.subscriptionStatus === 'pending_verification' ? (
-              <div className="rounded-2xl p-4 bg-gradient-to-r from-amber-500/20 via-slate-900 to-amber-500/15 border border-amber-500/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
-                    <Clock className="w-5 h-5 animate-pulse" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-white">Payment proof received. We will confirm within 24 hours.</span>
-                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        Pending
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-300">
-                      Reference ({user.pendingReference || 'Under Review'}) is awaiting manual verification against our bank records.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={openSubscription}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition-all shrink-0"
-                >
-                  View Submitted Proof
-                </button>
-              </div>
-            ) : user?.subscriptionStatus === 'rejected' ? (
-              <div className="rounded-2xl p-4 bg-gradient-to-r from-rose-500/20 via-slate-900 to-rose-500/10 border border-rose-500/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-rose-500/20 flex items-center justify-center text-rose-400 shrink-0">
-                    <Shield className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-white">Payment Not Confirmed</span>
-                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                        Rejected
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-300">
-                      Reason: {user.rejectionReason || 'Transfer could not be verified.'} • Questions? Email{' '}
-                      <a href="mailto:okeke12347@gmail.com" className="text-rose-300 underline hover:text-rose-200">
-                        okeke12347@gmail.com
-                      </a>.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={openSubscription}
-                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-bold transition-all shrink-0"
-                >
-                  Resubmit Proof
-                </button>
-              </div>
-            ) : hasActiveSubscription(user) ? (
+            {/* Calm Membership / VIP Callout (payment errors & pending status live in the single slim priority banner) */}
+            {hasActiveSubscription(user) ? (
               <div className="rounded-2xl p-4 bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
                     <Crown className="w-5 h-5 fill-amber-400" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold text-white">
                         {user.isPro && user.subscriptionStatus === 'active'
                           ? (user.proExpiresAt
@@ -1002,18 +988,18 @@ export default function App() {
                               : 'Your VIP plan is active (Lifetime). Thank you!')
                           : `Aura ${user.proPlanName || 'VIP Member'} Active`}
                       </span>
-                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/30">
                         {user.proBadge || 'VIP'}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-300">
+                    <p className="text-sm text-slate-300 mt-0.5">
                       All VIP sleep frequencies, couple safe pings, and unlimited geofence alerts are unlocked.
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={openSubscription}
-                  className="text-xs font-semibold text-amber-400 hover:underline shrink-0"
+                  className="text-xs font-semibold text-amber-300 hover:underline shrink-0"
                 >
                   View Membership Pass
                 </button>
@@ -1021,26 +1007,26 @@ export default function App() {
             ) : (
               <div className="rounded-2xl p-4 bg-gradient-to-r from-indigo-950/80 via-slate-900 to-purple-950/70 border border-indigo-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-amber-500/20">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-amber-500/20 shrink-0">
                     <Crown className="w-5 h-5 fill-slate-950" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <span>Unlock VIP & Duo Couples Pass</span>
-                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                    <h4 className="text-sm font-bold text-white flex flex-wrap items-center gap-2">
+                      <span>Unlock VIP &amp; Duo Couples Pass</span>
+                      <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
                         From $3.99 / ₦3,000
                       </span>
                     </h4>
-                    <p className="text-xs text-slate-300">
+                    <p className="text-sm text-slate-300 mt-0.5">
                       Sync wake screens with your partner, unlock 528Hz Solfeggio soundscapes, and get unlimited location arrival alarms.
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={openSubscription}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 text-xs font-extrabold shadow-md shadow-amber-500/20 transition-all shrink-0 active:scale-95"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 text-xs font-extrabold shadow-md shadow-amber-500/20 transition-all shrink-0 active:scale-95"
                 >
-                  Upgrade to VIP pro
+                  Upgrade to VIP PRO
                 </button>
               </div>
             )}
@@ -1079,18 +1065,24 @@ export default function App() {
             )}
 
             {/* Quick Test Feature Callout */}
-            <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-4 flex items-center justify-between text-xs text-slate-300">
+            <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-slate-300">
               <div className="flex items-center gap-2.5">
-                <Volume2 className="w-4 h-4 text-indigo-400" />
+                <Volume2 className="w-4 h-4 text-indigo-300 shrink-0" />
                 <span>Want to see how your customized alarm looks when ringing? Click the <strong>Play (▶)</strong> button on any alarm card.</span>
               </div>
               <button
                 onClick={() => alarms[0] && testAlarm(alarms[0])}
-                className="text-xs font-bold text-indigo-400 hover:text-indigo-300 underline"
+                className="text-xs font-bold text-indigo-300 hover:text-indigo-200 underline shrink-0 self-start sm:self-auto"
               >
                 Test Preview
               </button>
             </div>
+
+            {alarms.some(a => a && a.active) && (
+              <p className="text-xs text-slate-300 text-center px-2">
+                🌙 Tip for tonight: Keep AuraAlarm open and your phone plugged in, and keep your phone&apos;s built-in alarm as a backup.
+              </p>
+            )}
 
           </div>
         )}
@@ -1140,7 +1132,15 @@ export default function App() {
         )}
 
         {activeTab === 'stopwatch' && <Stopwatch />}
-        {activeTab === 'settings' && <SettingsPage onOpenAuth={(tab) => openAuth(tab || 'register')} />}
+        {activeTab === 'settings' && (
+          <SettingsPage
+            onOpenAuth={(tab) => openAuth(tab || 'register')}
+            onOpenShare={handleOpenStreakShare}
+            onOpenFeedback={() => setIsFeedbackModalOpen(true)}
+            onOpenInstall={() => setIsInstallModalOpen(true)}
+            showInstallOption={showInstallOption}
+          />
+        )}
 
         </div>
       </main>
@@ -1174,25 +1174,26 @@ export default function App() {
         />
       )}
 
-      {/* Account Sheet from Avatar in app mode */}
-      {isAppMode && (
-        <AccountSheet
-          isOpen={isAccountSheetOpen}
-          onClose={() => setIsAccountSheetOpen(false)}
-          user={user}
-          isTrialActive={isFreeTrialActive(user)}
-          isTrialExpired={isTrialExpired}
-          trialDaysLeft={trialDaysLeftBadge}
-          onOpenUpgrade={openSubscription}
-          onOpenStreak={() => setActiveTab('stats')}
-          onOpenShare={handleOpenStreakShare}
-          onOpenFeedback={() => setIsFeedbackModalOpen(true)}
-          onOpenAdmin={user?.isAdmin ? () => setIsAdminModalOpen(true) : undefined}
-          onOpenAccountModal={() => openAuth(user ? 'account' : 'login')}
-          onOpenSettings={() => setActiveTab('settings')}
-          onLogout={logout}
-        />
-      )}
+      {/* Account Sheet (app mode & mobile web avatar menu) */}
+      <AccountSheet
+        isOpen={isAccountSheetOpen}
+        onClose={() => setIsAccountSheetOpen(false)}
+        user={user}
+        isTrialActive={isFreeTrialActive(user)}
+        isTrialExpired={isTrialExpired}
+        trialDaysLeft={trialDaysLeftBadge}
+        onOpenUpgrade={openSubscription}
+        onOpenStreak={() => setActiveTab('stats')}
+        onOpenShare={handleOpenStreakShare}
+        onOpenFeedback={() => setIsFeedbackModalOpen(true)}
+        onOpenInstall={() => setIsInstallModalOpen(true)}
+        showInstallOption={showInstallOption}
+        onOpenAdmin={user?.isAdmin ? () => setIsAdminModalOpen(true) : undefined}
+        onOpenAccountModal={() => openAuth(user ? 'account' : 'login')}
+        onOpenSettings={() => setActiveTab('settings')}
+        onLogout={logout}
+        isAppMode={isAppMode}
+      />
 
       {/* Fullscreen Alarm Ringing Modal */}
       <AlarmRingingModal />

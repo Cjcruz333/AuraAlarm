@@ -108,13 +108,13 @@ export const DashboardStats = ({ onOpenShare, onRequestAuth }) => {
         {/* Streak */}
         <div className="rounded-2xl glass-card border border-amber-500/20 p-5 relative overflow-hidden">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Current Streak</span>
-            <Flame className="w-5 h-5 text-amber-500 animate-bounce" />
+            <span className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Current Streak</span>
+            <Flame className="w-5 h-5 text-amber-400" />
           </div>
-          <div className="text-3xl sm:text-4xl font-extrabold text-amber-400 font-mono">
-            {stats?.streak || 7} <span className="text-base font-sans font-medium text-slate-300">Days</span>
+          <div className="text-2xl sm:text-3xl font-extrabold text-amber-300 font-mono">
+            🔥 {stats?.streak || 7}-day streak
           </div>
-          <p className="text-[11px] text-slate-400 mt-2">
+          <p className="text-xs text-slate-300 mt-2">
             Best streak: <span className="text-white font-semibold">{stats?.bestStreak || 14} days</span>
           </p>
         </div>
@@ -122,13 +122,13 @@ export const DashboardStats = ({ onOpenShare, onRequestAuth }) => {
         {/* Consistency */}
         <div className="rounded-2xl glass-card border border-indigo-500/20 p-5">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Consistency</span>
+            <span className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Consistency</span>
             <TrendingUp className="w-5 h-5 text-indigo-400" />
           </div>
-          <div className="text-3xl sm:text-4xl font-extrabold text-indigo-400 font-mono">
+          <div className="text-3xl sm:text-4xl font-extrabold text-indigo-300 font-mono">
             {stats?.consistencyOverall || 94}%
           </div>
-          <p className="text-[11px] text-slate-400 mt-2">
+          <p className="text-xs text-slate-300 mt-2">
             Within 5 min of target wake time
           </p>
         </div>
@@ -136,7 +136,7 @@ export const DashboardStats = ({ onOpenShare, onRequestAuth }) => {
         {/* Average Sleep */}
         <div className="rounded-2xl glass-card border border-purple-500/20 p-5">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Average Sleep</span>
+            <span className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Average Sleep</span>
             <Moon className="w-5 h-5 text-purple-400" />
           </div>
           <div className="text-3xl sm:text-4xl font-extrabold text-purple-400 font-mono">

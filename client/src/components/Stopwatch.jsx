@@ -113,7 +113,7 @@ export const Stopwatch = () => {
           <p className="text-sm text-slate-400">{t('No laps recorded yet.')}</p>
         ) : (
           <div className="space-y-2">
-            <div className="grid grid-cols-3 px-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="grid grid-cols-3 px-3 text-xs font-semibold uppercase tracking-wide text-slate-300">
               <span>{t('Lap')}</span><span>{t('Time')}</span><span>{t('Split')}</span>
             </div>
             {laps.map(lap => (
