@@ -133,15 +133,15 @@ export const Navbar = ({
   const showAppButton = !isIOS && !isAndroidNative && !isAppMode;
 
   const appSubtitle = user
-    ? `${formattedDate} • ${greeting}, ${shortName} • ${formattedTime}`
+    ? `${greeting}, ${shortName} • ${formattedDate} • ${formattedTime}`
     : `${formattedDate} • ${formattedTime}`;
 
   if (isAppMode) {
     return (
       <header className="sticky top-0 z-40 w-full border-b border-slate-800/80 app-top-bar app-chrome">
         <div className="max-w-3xl mx-auto px-4">
-          <div className="flex items-center justify-between gap-2 min-h-[60px] py-1.5 w-full min-w-0">
-            {/* Left: Current Screen Title & Live Date/Greeting/Clock Subtitle */}
+          <div className="flex items-center justify-between gap-2 min-h-[64px] py-2 w-full min-w-0">
+            {/* Left: Current Screen Title + 2-Line Subtitle (Line 1: Greeting + Name, Line 2: Date • Live Time) */}
             <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
               <img
                 src="/icons/icon.svg"
@@ -152,15 +152,24 @@ export const Navbar = ({
                 <h1 className="app-title-text text-white truncate">
                   {screenTitle}
                 </h1>
-                <p
-                  className="flex items-center gap-1 text-[11px] leading-[15px] text-slate-400 font-medium min-w-0 max-w-full whitespace-nowrap overflow-hidden"
-                  title={appSubtitle}
-                >
-                  <span className="truncate min-w-0">
-                    {user ? `${formattedDate} • ${greeting}, ${shortName}` : formattedDate}
-                  </span>
-                  <span className="shrink-0">• {formattedTime}</span>
-                </p>
+                {user ? (
+                  <>
+                    <p
+                      className="flex items-center gap-1 text-[12px] leading-[16px] text-slate-300 font-medium min-w-0 max-w-full whitespace-nowrap overflow-hidden"
+                      title={appSubtitle}
+                    >
+                      <span className="shrink-0">{greeting},</span>
+                      <span className="truncate min-w-0">{shortName}</span>
+                    </p>
+                    <p className="text-[11px] leading-[14px] text-slate-400 font-medium truncate whitespace-nowrap block max-w-full">
+                      {formattedDate} • {formattedTime}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-[11px] leading-[15px] text-slate-400 font-medium truncate whitespace-nowrap block max-w-full">
+                    {formattedDate} • {formattedTime}
+                  </p>
+                )}
               </div>
             </div>
 
