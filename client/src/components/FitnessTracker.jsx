@@ -14,6 +14,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { api } from '../services/api.js';
+import { CardGridSkeleton } from './Skeletons.jsx';
 import confetti from 'canvas-confetti';
 
 export const FitnessTracker = () => {
@@ -271,7 +272,7 @@ export const FitnessTracker = () => {
             </button>
           </div>
         ) : isLoadingPlans ? (
-          <p className="text-sm text-slate-400">Loading workout plans...</p>
+          <CardGridSkeleton cards={3} />
         ) : plans.length === 0 ? (
           <p className="text-sm text-slate-400">No workout plans are available right now.</p>
         ) : (

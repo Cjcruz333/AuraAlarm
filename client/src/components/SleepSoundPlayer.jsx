@@ -18,6 +18,7 @@ import {
 import { useAlarm } from '../context/AlarmContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
+import { triggerHaptic } from '../utils/appMode.js';
 
 export const SleepSoundPlayer = ({ onOpenUpgrade }) => {
   const { user } = useAuth();
@@ -121,6 +122,7 @@ export const SleepSoundPlayer = ({ onOpenUpgrade }) => {
   };
 
   const handleSelectSound = (sound) => {
+    triggerHaptic(10);
     if (sound.isVip && !user?.isPro) {
       if (onOpenUpgrade) {
         onOpenUpgrade();

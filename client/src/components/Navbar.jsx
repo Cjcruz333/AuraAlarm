@@ -31,6 +31,7 @@ import { nativeAlarmService } from '../services/nativeAlarm.js';
 import { alarmLogService } from '../services/alarmLogService.js';
 import { trackDownloadAppClick } from '../services/analytics.js';
 import { api } from '../services/api.js';
+import { triggerHaptic } from '../utils/appMode.js';
 
 export const Navbar = ({ 
   activeTab, 
@@ -40,7 +41,10 @@ export const Navbar = ({
   onOpenShare,
   onOpenInstall,
   onOpenUpgrade,
-  onOpenAdmin
+  onOpenAdmin,
+  isAppMode = false,
+  screenTitle = 'Alarms',
+  onOpenAccountSheet
 }) => {
   const { user } = useAuth();
   const { currentTime } = useAlarm();
@@ -128,7 +132,82 @@ export const Navbar = ({
   })();
 
   // Show App download/install buttons only on Desktop/Android browsers (hide completely in Android APK and on iPhone/iPad)
-  const showAppButton = !isIOS && !isAndroidNative;
+  const showAppButton = !isIOS && !isAndroidNative && !isAppMode;
+
+  if (isAppMode) {
+    return (
+      <header className="sticky top-0 z-40 w-full border-b border-slate-800/80 app-top-bar app-chrome">
+        <div className="max-w-3xl mx-auto px-4">
+          <div className="flex items-center justify-between gap-2 h-14 w-full min-w-0">
+            {/* Left: Current Screen Title */}
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <img
+                src="/icons/icon.svg"
+                alt="AuraAlarm"
+                className="w-7 h-7 rounded-lg shrink-0 shadow-sm shadow-indigo-500/20"
+              />
+              <h1 className="app-title-text text-white truncate">
+                {screenTitle}
+              </h1>
+            </div>
+
+            {/* Right: ONLY VIP/Crown button + Avatar button */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic(10);
+                  onOpenUpgrade();
+                }}
+                aria-label="Membership and VIP"
+                className={`min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-3 rounded-xl text-xs font-extrabold border transition-transform ${
+                  user?.isPro
+                    ? 'bg-amber-500/20 border-amber-400/60 text-amber-300'
+                    : isTrialActive
+                      ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300'
+                      : isTrialExpired
+                        ? 'bg-rose-500/25 border-rose-500/70 text-rose-200'
+                        : 'bg-amber-500 border-amber-400 text-slate-950'
+                }`}
+              >
+                <Crown className={`w-4 h-4 shrink-0 ${user?.isPro ? 'text-amber-400 fill-amber-400' : isTrialActive ? 'text-emerald-400' : isTrialExpired ? 'text-rose-300' : 'fill-slate-950'}`} />
+                <span className="font-bold">
+                  {user?.isPro ? 'VIP' : isTrialActive ? `${trialDaysLeft}d` : isTrialExpired ? 'VIP' : 'VIP'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic(10);
+                  onOpenAccountSheet ? onOpenAccountSheet() : onOpenBiometrics();
+                }}
+                aria-label="Account menu"
+                className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-xl focus:outline-none"
+              >
+                <div className="relative w-9 h-9 rounded-full overflow-hidden border-2 border-slate-700 bg-slate-800 flex items-center justify-center text-xs font-bold text-indigo-300">
+                  {user?.lovedOne?.photoUrl ? (
+                    <img
+                      src={api.resolveAssetUrl(user.lovedOne.photoUrl)}
+                      alt={user.lovedOne.name || 'Account'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span>{(user?.name?.[0] || user?.username?.[0] || 'A').toUpperCase()}</span>
+                  )}
+                  {user?.isPro && (
+                    <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-amber-500 flex items-center justify-center">
+                      <Crown className="w-2 h-2 text-slate-950 fill-slate-950" />
+                    </span>
+                  )}
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className="sticky top-0 z-40 w-full glass-panel border-b border-slate-800/80 pwa-safe-area-top">

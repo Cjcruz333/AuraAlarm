@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   Bell, 
   Plus, 
@@ -45,6 +45,11 @@ import { Stopwatch } from './components/Stopwatch.jsx';
 import { AndroidAlarmPermissionModal } from './components/AndroidAlarmPermissionModal.jsx';
 import { nativeAlarmService } from './services/nativeAlarm.js';
 import { useSettings } from './context/SettingsContext.jsx';
+import { useAppMode, triggerHaptic } from './utils/appMode.js';
+import { BottomTabBar } from './components/BottomTabBar.jsx';
+import { AccountSheet } from './components/AccountSheet.jsx';
+import { AlarmListSkeleton, AppBootSkeleton } from './components/Skeletons.jsx';
+import { AppSplash } from './components/AppSplash.jsx';
 
 const getPasswordResetTokenFromHash = () => {
   const [route, query = ''] = window.location.hash.split('?', 2);
@@ -82,10 +87,12 @@ const hasActiveSubscription = (user) => {
 };
 
 export default function App() {
-  const { user, loading, refreshUser } = useAuth();
+  const { user, loading, refreshUser, logout } = useAuth();
   const { t } = useSettings();
+  const isAppMode = useAppMode();
   const {
     alarms,
+    alarmsLoading,
     loadAlarms,
     testAlarm,
     milestoneToast,
@@ -98,7 +105,18 @@ export default function App() {
   const isTrialExpired = isFreeTrialExpired(user);
   const isTrialExpiringSoon = isFreeTrialExpiringSoon(user);
 
-  const [activeTab, setActiveTab] = useState('alarms');
+  const [activeTab, setActiveTabState] = useState('alarms');
+  const [isMoreSheetOpen, setIsMoreSheetOpen] = useState(false);
+  const [isAccountSheetOpen, setIsAccountSheetOpen] = useState(false);
+  const tabHistoryRef = useRef(['alarms']);
+  const setActiveTab = (nextTab) => {
+    setActiveTabState(nextTab);
+    if (nextTab === 'alarms') {
+      tabHistoryRef.current = ['alarms'];
+    } else if (tabHistoryRef.current[tabHistoryRef.current.length - 1] !== nextTab) {
+      tabHistoryRef.current = [...tabHistoryRef.current, nextTab];
+    }
+  };
   const [referralStats, setReferralStats] = useState(null);
   const [referralReminderError, setReferralReminderError] = useState('');
   const expiryTimestamp = Date.parse(user?.proExpiresAt || '');
@@ -136,6 +154,112 @@ export default function App() {
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState(() => resetToken ? 'reset' : 'login');
+
+  const SCREEN_TITLES = {
+    alarms: t('Alarms'),
+    world: t('World Clock'),
+    sleep: t('Sleep'),
+    fitness: t('Fitness'),
+    location: t('Location Alerts'),
+    stats: t('Dashboard'),
+    peace: t('Loved One'),
+    referrals: t('Refer & Earn'),
+    stopwatch: t('Stopwatch'),
+    settings: t('Settings')
+  };
+
+  const hasAnyOpenSheet = Boolean(
+    isEditModalOpen ||
+    isUpgradeModalOpen ||
+    isFeedbackModalOpen ||
+    isShareModalOpen ||
+    isAdminModalOpen ||
+    isAndroidPermissionModalOpen ||
+    (isBiometricModalOpen && user) ||
+    isAccountSheetOpen ||
+    isMoreSheetOpen
+  );
+
+  const navTrapRef = useRef(false);
+  const ignoreNextPopRef = useRef(false);
+  const handleBackRef = useRef(() => false);
+
+  handleBackRef.current = () => {
+    if (isEditModalOpen) { setIsEditModalOpen(false); return true; }
+    if (isUpgradeModalOpen) { setIsUpgradeModalOpen(false); return true; }
+    if (isFeedbackModalOpen) { setIsFeedbackModalOpen(false); return true; }
+    if (isShareModalOpen) { setIsShareModalOpen(false); return true; }
+    if (isAdminModalOpen) { setIsAdminModalOpen(false); return true; }
+    if (isAndroidPermissionModalOpen) { setIsAndroidPermissionModalOpen(false); return true; }
+    if (isBiometricModalOpen && user) { setIsBiometricModalOpen(false); return true; }
+    if (isAccountSheetOpen) { setIsAccountSheetOpen(false); return true; }
+    if (isMoreSheetOpen) { setIsMoreSheetOpen(false); return true; }
+
+    if (tabHistoryRef.current.length > 1) {
+      const nextStack = tabHistoryRef.current.slice(0, -1);
+      tabHistoryRef.current = nextStack;
+      setActiveTabState(nextStack[nextStack.length - 1] || 'alarms');
+      return true;
+    }
+    return false;
+  };
+
+  // Sync browser history trap & native Capacitor/Cordova back button in app mode
+  useEffect(() => {
+    if (!isAppMode) return undefined;
+    const shouldHold = hasAnyOpenSheet || tabHistoryRef.current.length > 1;
+    if (shouldHold && !navTrapRef.current) {
+      window.history.pushState({ auraAppTrap: true }, '', window.location.href);
+      navTrapRef.current = true;
+    } else if (!shouldHold && navTrapRef.current) {
+      navTrapRef.current = false;
+      ignoreNextPopRef.current = true;
+      window.history.back();
+    }
+    return undefined;
+  }, [isAppMode, hasAnyOpenSheet, activeTab]);
+
+  useEffect(() => {
+    if (!isAppMode) return undefined;
+    const onPopState = () => {
+      if (ignoreNextPopRef.current) {
+        ignoreNextPopRef.current = false;
+        return;
+      }
+      navTrapRef.current = false;
+      handleBackRef.current();
+    };
+
+    const onBackButton = (e) => {
+      if (handleBackRef.current()) {
+        e?.preventDefault?.();
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    document.addEventListener('backbutton', onBackButton);
+
+    let capBackHandle = null;
+    try {
+      const appPlugin = window.Capacitor?.Plugins?.App;
+      if (appPlugin?.addListener) {
+        capBackHandle = appPlugin.addListener('backButton', () => {
+          const handled = handleBackRef.current();
+          if (!handled && appPlugin.exitApp) {
+            appPlugin.exitApp();
+          }
+        });
+      }
+    } catch {}
+
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      document.removeEventListener('backbutton', onBackButton);
+      try {
+        capBackHandle?.remove?.();
+      } catch {}
+    };
+  }, [isAppMode]);
 
   useEffect(() => {
     if (user) {
@@ -330,6 +454,14 @@ export default function App() {
   };
 
   if (loading) {
+    if (isAppMode) {
+      return (
+        <>
+          <AppSplash isAppMode={isAppMode} />
+          <AppBootSkeleton />
+        </>
+      );
+    }
     return (
       <div className="min-h-screen bg-[#0a0d14] text-slate-100 flex items-center justify-center">
         <p className="text-sm text-slate-400">Checking your account...</p>
@@ -340,6 +472,7 @@ export default function App() {
   if (!user) {
     return (
       <div className="min-h-screen bg-[#0a0d14] text-slate-100 font-sans">
+        <AppSplash isAppMode={isAppMode} />
         <BiometricAuthModal
           isOpen
           canClose={false}
@@ -352,13 +485,25 @@ export default function App() {
     );
   }
 
+  const trialDaysLeftBadge = (() => {
+    if (!user || user.isPro) return 0;
+    const ends = Date.parse(user.trialEndsAt || '');
+    return Number.isFinite(ends) && ends > Date.now()
+      ? Math.max(0, Math.ceil((ends - Date.now()) / 86_400_000))
+      : 0;
+  })();
+
   return (
     <div className="min-h-screen bg-[#0a0d14] text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+      <AppSplash isAppMode={isAppMode} />
       
       {/* Top Navbar */}
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
+        isAppMode={isAppMode}
+        screenTitle={SCREEN_TITLES[activeTab] || 'AuraAlarm'}
+        onOpenAccountSheet={() => setIsAccountSheetOpen(true)}
         onOpenBiometrics={() => openAuth(user ? 'account' : 'login')}
         onOpenFeedback={() => setIsFeedbackModalOpen(true)}
         onOpenShare={handleOpenStreakShare}
@@ -475,7 +620,7 @@ export default function App() {
               )}
             </div>
           </div>
-        ) : notificationService.isIOSBrowser() && !notificationService.isStandalonePWA() ? (
+        ) : !isAppMode && notificationService.isIOSBrowser() && !notificationService.isStandalonePWA() ? (
           <div className="bg-indigo-950/80 border-b border-indigo-500/30">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
@@ -565,11 +710,12 @@ export default function App() {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 ${isAppMode ? 'app-main-content' : ''}`}>
+        <div key={isAppMode ? activeTab : 'web'} className={isAppMode ? 'app-tab-panel' : undefined}>
         
         {/* TAB 1: ALARMS */}
         {activeTab === 'alarms' && (
-          <div className="space-y-8 animate-fadeIn">
+          <div className="space-y-6 sm:space-y-8 animate-fadeIn">
             
             {/* Public Landing Section for Unauthenticated Visitors */}
             {!user && (
@@ -639,38 +785,40 @@ export default function App() {
               </div>
             )}
 
-            {/* Minimalist Hero Section */}
-            <div className="rounded-3xl glass-panel border border-slate-800 p-6 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
-              <div className="relative z-10 max-w-2xl">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-semibold mb-3">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Secure sign-in • Encrypted in transit (HTTPS)</span>
+            {/* Minimalist Hero Section (shown in browser; app mode uses FAB + clean app bar) */}
+            {!isAppMode && (
+              <div className="rounded-3xl glass-panel border border-slate-800 p-6 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
+                <div className="relative z-10 max-w-2xl">
+                  <div className="web-only-chrome inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-semibold mb-3">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Secure sign-in • Encrypted in transit (HTTPS)</span>
+                  </div>
+                  <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white mb-2">
+                    Minimalist Smart Alarms
+                  </h1>
+                  <p className="text-sm text-slate-300">
+                    Wake up greeting your special someone, accompanied by adaptive time greetings ("Good morning", "Good afternoon", or "Good evening"), custom personal media chimes, and instant loved-one peace-of-mind alerts.
+                  </p>
                 </div>
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white mb-2">
-                  Minimalist Smart Alarms
-                </h1>
-                <p className="text-sm text-slate-300">
-                  Wake up greeting your special someone, accompanied by adaptive time greetings ("Good morning", "Good afternoon", or "Good evening"), custom personal media chimes, and instant loved-one peace-of-mind alerts.
-                </p>
-              </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-                <button
-                  onClick={() => setActiveTab('world')}
-                  className="flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-sm font-bold shadow-md transition-all duration-200 active:scale-95"
-                >
-                  <Clock className="w-4 h-4 text-indigo-400" />
-                  <span>World Clock</span>
-                </button>
-                <button
-                  onClick={handleOpenAddAlarm}
-                  className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-xl shadow-indigo-600/30 transition-all duration-200 active:scale-95"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Create Alarm</span>
-                </button>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+                  <button
+                    onClick={() => setActiveTab('world')}
+                    className="flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-sm font-bold shadow-md transition-all duration-200 active:scale-95"
+                  >
+                    <Clock className="w-4 h-4 text-indigo-400" />
+                    <span>World Clock</span>
+                  </button>
+                  <button
+                    onClick={handleOpenAddAlarm}
+                    className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-xl shadow-indigo-600/30 transition-all duration-200 active:scale-95"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Create Alarm</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Direct Monetization / VIP Member Callout */}
             {user?.subscriptionStatus === 'pending_verification' ? (
@@ -785,6 +933,9 @@ export default function App() {
             )}
 
             {/* Alarms Grid */}
+            {alarmsLoading && alarms.length === 0 ? (
+              <AlarmListSkeleton count={3} />
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {alarms.map((alarm) => (
                 <AlarmCard
@@ -799,7 +950,7 @@ export default function App() {
               ))}
 
               {alarms.length === 0 && (
-                <div className="col-span-2 text-center py-16 rounded-3xl glass-card border border-slate-800">
+                <div className="app-card col-span-2 text-center py-14 rounded-3xl glass-card border border-slate-800 px-4">
                   <Clock className="w-12 h-12 text-slate-600 mx-auto mb-3" />
                   <h3 className="text-base font-bold text-white mb-1">No Active Alarms</h3>
                   <p className="text-xs text-slate-400 mb-4">Set your first wake schedule with loved one photo and custom audio.</p>
@@ -812,6 +963,7 @@ export default function App() {
                 </div>
               )}
             </div>
+            )}
 
             {/* Quick Test Feature Callout */}
             <div className="rounded-2xl bg-slate-900/60 border border-slate-800 p-4 flex items-center justify-between text-xs text-slate-300">
@@ -862,7 +1014,57 @@ export default function App() {
         {activeTab === 'stopwatch' && <Stopwatch />}
         {activeTab === 'settings' && <SettingsPage />}
 
+        </div>
       </main>
+
+      {/* Native Floating Action Button on Alarms tab in app mode */}
+      {isAppMode && activeTab === 'alarms' && (
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic(10);
+            handleOpenAddAlarm();
+          }}
+          aria-label="Create Alarm"
+          style={{ bottom: 'calc(80px + env(safe-area-inset-bottom, 0px))' }}
+          className="fixed right-4 z-30 min-w-[56px] h-14 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-xl shadow-indigo-600/35 flex items-center justify-center gap-2 font-bold text-sm border border-indigo-400/30"
+        >
+          <Plus className="w-6 h-6" />
+          <span>Create Alarm</span>
+        </button>
+      )}
+
+      {/* Native Fixed Bottom Tab Bar & More Sheet (app mode only) */}
+      {isAppMode && (
+        <BottomTabBar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          isMoreOpen={isMoreSheetOpen}
+          onOpenMore={() => setIsMoreSheetOpen(true)}
+          onCloseMore={() => setIsMoreSheetOpen(false)}
+          t={t}
+        />
+      )}
+
+      {/* Account Sheet from Avatar in app mode */}
+      {isAppMode && (
+        <AccountSheet
+          isOpen={isAccountSheetOpen}
+          onClose={() => setIsAccountSheetOpen(false)}
+          user={user}
+          isTrialActive={isFreeTrialActive(user)}
+          isTrialExpired={isTrialExpired}
+          trialDaysLeft={trialDaysLeftBadge}
+          onOpenUpgrade={openSubscription}
+          onOpenStreak={() => setActiveTab('stats')}
+          onOpenShare={handleOpenStreakShare}
+          onOpenFeedback={() => setIsFeedbackModalOpen(true)}
+          onOpenAdmin={user?.isAdmin ? () => setIsAdminModalOpen(true) : undefined}
+          onOpenAccountModal={() => openAuth(user ? 'account' : 'login')}
+          onOpenSettings={() => setActiveTab('settings')}
+          onLogout={logout}
+        />
+      )}
 
       {/* Fullscreen Alarm Ringing Modal */}
       <AlarmRingingModal />
@@ -923,8 +1125,8 @@ export default function App() {
         onClose={() => setIsAdminModalOpen(false)}
       />
 
-      {/* Minimalist Footer */}
-      <footer className="border-t border-slate-800/80 glass-panel py-6 mt-12">
+      {/* Minimalist Footer (website only; hidden in app-mode) */}
+      <footer className="web-site-footer border-t border-slate-800/80 glass-panel py-6 mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
             <div className="flex items-center gap-2">

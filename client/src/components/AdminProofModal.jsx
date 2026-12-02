@@ -20,8 +20,11 @@ import {
   Search
 } from 'lucide-react';
 import { api } from '../services/api.js';
+import { BottomSheet } from './BottomSheet.jsx';
+import { useAppMode } from '../utils/appMode.js';
 
 export const AdminProofModal = ({ isOpen, isAdmin, onClose }) => {
+  const isAppMode = useAppMode();
   const [proofs, setProofs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [downloadingCsv, setDownloadingCsv] = useState(false);
@@ -154,8 +157,16 @@ export const AdminProofModal = ({ isOpen, isAdmin, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-xl overflow-y-auto animate-fadeIn">
-      <div className="relative w-full max-w-4xl glass-panel border border-slate-700 rounded-3xl p-5 sm:p-7 shadow-2xl my-6 max-h-[92vh] flex flex-col bg-slate-950/95 overflow-hidden">
+    <BottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      isAppMode={isAppMode}
+      maxWidthClass="max-w-4xl"
+      hideHeader
+      noBodyPadding
+      panelClassName="glass-panel border-slate-700 bg-slate-950/95"
+    >
+      <div className="relative w-full p-4 sm:p-7 flex flex-col flex-1 min-h-0 overflow-hidden">
         
         {/* Header */}
         <div className="pb-4 border-b border-slate-800 shrink-0">
@@ -535,6 +546,6 @@ export const AdminProofModal = ({ isOpen, isAdmin, onClose }) => {
         )}
 
       </div>
-    </div>
+    </BottomSheet>
   );
 };

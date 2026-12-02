@@ -1,7 +1,7 @@
 {
-  "name": "AuraAlarm | Smart Alarm & Wellness Suite",
+  "name": "AuraAlarm",
   "short_name": "AuraAlarm",
-  "description": "Minimalist, End-to-End Encrypted Smart Alarm, Loved One Morning Wake Screen, Fall Asleep Sounds & Circadian Fitness",
+  "description": "Smart Alarm Clock, Loved-One Greetings, Sleep Soundscapes & World Clock",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0d14",
@@ -13,13 +13,19 @@
       "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [

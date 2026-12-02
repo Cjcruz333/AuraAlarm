@@ -7,8 +7,11 @@ import { notificationService } from '../services/notificationService.js';
 import { WORLD_COUNTRIES } from './WorldClock.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAlarm } from '../context/AlarmContext.jsx';
+import { BottomSheet } from './BottomSheet.jsx';
+import { useAppMode } from '../utils/appMode.js';
 
 export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
+  const isAppMode = useAppMode();
   const { clockFormat, defaultAlarmSound, formatTime } = useSettings();
   const { alarms, notificationPermission, requestNotificationPermission } = useAlarm();
   const [alarmId, setAlarmId] = useState(alarmToEdit?.id || null);
@@ -315,11 +318,19 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md">
-      <div className="relative w-full max-w-xl max-h-[92vh] flex flex-col glass-panel border border-slate-700/80 rounded-3xl shadow-2xl bg-slate-950/95 overflow-hidden">
+    <BottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      isAppMode={isAppMode}
+      maxWidthClass="max-w-xl"
+      hideHeader
+      noBodyPadding
+      panelClassName="glass-panel border-slate-700/80 bg-slate-950/95"
+    >
+      <div className="relative w-full flex flex-col flex-1 min-h-0 overflow-hidden">
         
         {/* Sticky Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/90 backdrop-blur flex-shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800 bg-slate-900/90 backdrop-blur flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400">
               <Clock className="w-5 h-5" />
@@ -812,7 +823,7 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
           </div>
 
           {/* Sticky Footer Submit with Live Confirmation */}
-          <div className="px-5 sm:px-6 py-4 border-t border-slate-800 bg-slate-900/95 flex items-center justify-between flex-shrink-0">
+          <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-800 bg-slate-900/95 flex items-center justify-between gap-2 flex-shrink-0">
             <div className="text-xs text-slate-400 flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
               <span className="hidden sm:inline">Alarm configured for:</span>
@@ -842,6 +853,6 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
         </form>
 
       </div>
-    </div>
+    </BottomSheet>
   );
 };

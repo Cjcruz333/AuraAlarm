@@ -17,9 +17,12 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import confetti from 'canvas-confetti';
+import { BottomSheet } from './BottomSheet.jsx';
+import { useAppMode } from '../utils/appMode.js';
 
 export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
   const { user } = useAuth();
+  const isAppMode = useAppMode();
   const [copied, setCopied] = useState(false);
   const [selectedSkin, setSelectedSkin] = useState('gold'); // 'gold' | 'astral' | 'diamond' | 'obsidian'
   const [customQuote, setCustomQuote] = useState(user?.lovedOne?.message || 'Rise and shine, champion! Today is yours.');
@@ -43,8 +46,16 @@ export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
 
   if (!isSubscribed) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl">
-        <div className="w-full max-w-md rounded-3xl glass-panel border border-amber-500/40 p-7 text-center shadow-2xl">
+      <BottomSheet
+        isOpen={isOpen}
+        onClose={onClose}
+        isAppMode={isAppMode}
+        maxWidthClass="max-w-md"
+        hideHeader
+        noBodyPadding
+        panelClassName="glass-panel border-amber-500/40"
+      >
+        <div className="w-full p-6 sm:p-7 text-center">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mb-5">
             <Crown className="w-7 h-7 text-amber-400" />
           </div>
@@ -67,7 +78,7 @@ export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
             </button>
           </div>
         </div>
-      </div>
+      </BottomSheet>
     );
   }
 
@@ -209,8 +220,16 @@ export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
   const currentSkin = skinStyles[selectedSkin] || skinStyles.gold;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl overflow-y-auto animate-fadeIn">
-      <div className="relative w-full max-w-lg glass-panel border border-amber-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl my-8 overflow-hidden">
+    <BottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      isAppMode={isAppMode}
+      maxWidthClass="max-w-lg"
+      hideHeader
+      noBodyPadding
+      panelClassName="glass-panel border-amber-500/40"
+    >
+      <div className="relative w-full p-5 sm:p-8 overflow-y-auto overscroll-contain overflow-x-hidden">
         
         {/* Golden ambient aura */}
         <div className="absolute -top-24 -right-24 w-72 h-72 bg-amber-500/15 rounded-full blur-[80px] pointer-events-none" />
@@ -386,6 +405,6 @@ export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
         </div>
 
       </div>
-    </div>
+    </BottomSheet>
   );
 };

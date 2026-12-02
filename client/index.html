@@ -59,6 +59,22 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="AuraAlarm" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      (function () {
+        try {
+          var ua = navigator.userAgent || '';
+          var isApp =
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+            window.navigator.standalone === true ||
+            (document.referrer && document.referrer.indexOf('android-app://') === 0) ||
+            window.location.protocol === 'capacitor:' ||
+            Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
+            /AuraAlarm/i.test(ua) ||
+            /; wv\)/i.test(ua);
+          if (isApp) document.documentElement.classList.add('app-mode');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -66,6 +82,7 @@
   <body class="bg-[#0a0d14] text-slate-100 font-sans antialiased selection:bg-indigo-500 selection:text-white min-h-screen">
     <div id="root">
       <!-- Static Indexable Home Content (Visible without JavaScript or login) -->
+      <div class="web-only-seo">
       <header style="padding: 32px 24px 16px; text-align: center; max-width: 920px; margin: 0 auto;">
         <h1 style="font-size: 30px; font-weight: 800; color: #ffffff; margin: 0 0 12px; line-height: 1.25;">AuraAlarm — Smart Web Alarm Clock &amp; Circadian Wellness</h1>
         <p style="font-size: 16px; color: #cbd5e1; max-width: 700px; margin: 0 auto 18px; line-height: 1.65;">
@@ -120,6 +137,7 @@
         </nav>
         <p style="margin: 0;">&copy; 2026 AuraAlarm &middot; Built by Okeke Chiemeria John &middot; JavaScript is required to launch the interactive alarm dashboard.</p>
       </footer>
+      </div>
     </div>
     <script type="module" src="/src/main.jsx"></script>
     <script src="https://js.paystack.co/v1/inline.js" async defer></script>

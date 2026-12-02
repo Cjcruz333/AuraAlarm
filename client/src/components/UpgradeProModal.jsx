@@ -24,6 +24,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
+import { BottomSheet } from './BottomSheet.jsx';
+import { useAppMode } from '../utils/appMode.js';
 
 // Supported worldwide currencies and rates
 const CURRENCIES = {
@@ -67,6 +69,7 @@ const FIDELITY_ACCOUNT_NUMBER = '3004543080';
 
 export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin }) => {
   const { user, setUser, refreshUser } = useAuth();
+  const isAppMode = useAppMode();
   
   const [currency, setCurrency] = useState('NGN');
   const [detectedLocation, setDetectedLocation] = useState('');
@@ -395,8 +398,16 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-xl overflow-y-auto overscroll-contain animate-fadeIn">
-      <div className="relative w-full max-w-2xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] glass-panel border border-amber-500/30 rounded-3xl p-5 sm:p-8 shadow-2xl my-0 sm:my-4 overflow-x-hidden overflow-y-auto overscroll-contain">
+    <BottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      isAppMode={isAppMode}
+      maxWidthClass="max-w-2xl"
+      hideHeader
+      noBodyPadding
+      panelClassName="glass-panel border-amber-500/30"
+    >
+      <div className="relative w-full flex-1 min-h-0 p-4 sm:p-8 overflow-x-hidden overflow-y-auto overscroll-contain">
         
         {/* Golden ambient background */}
         <div className="absolute -top-24 -right-24 w-72 h-72 bg-amber-500/15 rounded-full blur-[90px] pointer-events-none" />
@@ -405,7 +416,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin }) => {
         {/* Modal Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors z-20"
+          className="absolute top-3 right-3 sm:top-5 sm:right-5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors z-20"
         >
           <X className="w-5 h-5" />
         </button>
@@ -1277,6 +1288,6 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin }) => {
         )}
 
       </div>
-    </div>
+    </BottomSheet>
   );
 };

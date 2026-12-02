@@ -12,6 +12,7 @@ import {
   Zap
 } from 'lucide-react';
 import { api } from '../services/api.js';
+import { CardGridSkeleton } from './Skeletons.jsx';
 
 export const DashboardStats = ({ onOpenShare }) => {
   const [stats, setStats] = useState(null);
@@ -33,7 +34,7 @@ export const DashboardStats = ({ onOpenShare }) => {
   };
 
   if (loading) {
-    return <div className="text-center py-12 text-slate-400">Loading historical metrics...</div>;
+    return <CardGridSkeleton cards={4} />;
   }
 
   const weeklyData = stats?.weeklyData || [

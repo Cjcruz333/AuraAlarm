@@ -35,6 +35,7 @@ export const AlarmProvider = ({ children }) => {
   const { user } = useAuth();
   const { snoozeDurationMinutes, t } = useSettings();
   const [alarms, setAlarms] = useState([]);
+  const [alarmsLoading, setAlarmsLoading] = useState(false);
   const [ringingAlarm, setRingingAlarm] = useState(null);
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -150,11 +151,14 @@ export const AlarmProvider = ({ children }) => {
   }, [alarms, notificationPermission]);
 
   const loadAlarms = async () => {
+    setAlarmsLoading(true);
     try {
       const res = await api.getAlarms();
       setAlarms(res.alarms || []);
     } catch (err) {
       console.warn('Could not load alarms from server, using local defaults:', err);
+    } finally {
+      setAlarmsLoading(false);
     }
   };
 
@@ -443,6 +447,7 @@ export const AlarmProvider = ({ children }) => {
     <AlarmContext.Provider
       value={{
         alarms,
+        alarmsLoading,
         setAlarms,
         ringingAlarm,
         currentTime,

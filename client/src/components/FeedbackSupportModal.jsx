@@ -2,9 +2,12 @@ import React, { useState } from 'react';
 import { X, Mail, Send, CheckCircle2, MessageSquare, Star, ExternalLink } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { BottomSheet } from './BottomSheet.jsx';
+import { useAppMode } from '../utils/appMode.js';
 
 export const FeedbackSupportModal = ({ isOpen, onClose }) => {
   const { user } = useAuth();
+  const isAppMode = useAppMode();
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [category, setCategory] = useState('Feedback');
@@ -43,23 +46,21 @@ export const FeedbackSupportModal = ({ isOpen, onClose }) => {
     }
   };
 
+  const handleClose = () => {
+    setResult(null);
+    onClose();
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain glass-panel border border-slate-700 rounded-3xl p-6 sm:p-8 shadow-2xl">
-        
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-6">
-          <div className="flex items-center gap-2">
-            <Mail className="w-5 h-5 text-indigo-400" />
-            <h3 className="text-lg font-bold text-white">Direct Feedback & Support</h3>
-          </div>
-          <button 
-            onClick={() => { setResult(null); onClose(); }} 
-            className="p-1 rounded-lg text-slate-400 hover:text-white"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <BottomSheet
+      isOpen={isOpen}
+      onClose={handleClose}
+      isAppMode={isAppMode}
+      maxWidthClass="max-w-lg"
+      title="Direct Feedback & Support"
+      icon={Mail}
+      panelClassName="glass-panel border-slate-700"
+    >
 
         {result ? (
           <div className="text-center py-6 space-y-4 animate-fadeIn">
@@ -95,7 +96,7 @@ export const FeedbackSupportModal = ({ isOpen, onClose }) => {
             <div className="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-300 flex items-start gap-2.5">
               <Mail className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
               <span>
-                All inquiries and feature requests are directed directly to the creator at <strong className="text-white underline">{OWNER_EMAIL}</strong>.
+                All inquiries and feature requests are directed directly to the creator at <strong className="text-white underline selectable-text">{OWNER_EMAIL}</strong>.
               </span>
             </div>
 
@@ -210,7 +211,6 @@ export const FeedbackSupportModal = ({ isOpen, onClose }) => {
           </form>
         )}
 
-      </div>
-    </div>
+    </BottomSheet>
   );
 };

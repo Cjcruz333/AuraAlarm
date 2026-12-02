@@ -3,9 +3,12 @@ import { X, Lock, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { trackSignUp, trackTrialStarted } from '../services/analytics.js';
+import { BottomSheet } from './BottomSheet.jsx';
+import { useAppMode } from '../utils/appMode.js';
 
 export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', resetToken = '', onResetComplete, canClose = true }) => {
   const { user, login, register, logout } = useAuth();
+  const isAppMode = useAppMode();
   const [tab, setTab] = useState(initialTab);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -115,8 +118,17 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-      <div className="relative w-full max-w-md glass-panel border border-slate-700 rounded-3xl p-6 sm:p-8 shadow-2xl">
+    <BottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      isAppMode={isAppMode && canClose}
+      canClose={canClose}
+      maxWidthClass="max-w-md"
+      hideHeader
+      noBodyPadding
+      panelClassName="glass-panel border-slate-700"
+    >
+      <div className="relative w-full p-5 sm:p-8 overflow-y-auto overscroll-contain">
         
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-6">
@@ -141,7 +153,7 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
           )}
         </div>
 
-        {!canClose && (
+        {!canClose && !isAppMode && (
           <section className="mb-5">
             <h1 className="text-xl font-extrabold text-white">AuraAlarm Smart Alarm Clock</h1>
             <p className="mt-2 text-sm text-slate-400">
@@ -187,10 +199,12 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
                 {user.email || 'No email attached'}
               </p>
               <div className="mt-2 flex items-center justify-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  <ShieldCheck className="w-3 h-3" />
-                  Secure sign-in
-                </span>
+                {!isAppMode && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <ShieldCheck className="w-3 h-3" />
+                    Secure sign-in
+                  </span>
+                )}
                 {user.isPro && (
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
                     {user.proBadge || 'VIP PRO'}
@@ -429,6 +443,6 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
         )}
 
       </div>
-    </div>
+    </BottomSheet>
   );
 };

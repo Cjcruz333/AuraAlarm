@@ -25,6 +25,14 @@
   background: rgba(99, 102, 241, 0.8);
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Glow effects */
 .glow-indigo {
   box-shadow: 0 0 35px -5px rgba(99, 102, 241, 0.25);
@@ -57,4 +65,204 @@
   .pwa-safe-area-top {
     padding-top: env(safe-area-inset-top, 0px);
   }
+}
+
+/* ============================================================================
+   NATIVE APP MODE STYLES (STRICTLY SCOPED TO html.app-mode)
+   ============================================================================ */
+@keyframes appSheetSlideUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes appBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes appTabEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+html.app-mode,
+html.app-mode body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  max-width: 100%;
+  background-color: #0a0d14;
+}
+
+/* Disable selection & callout on app chrome; preserve inside inputs and .selectable-text */
+html.app-mode body,
+html.app-mode header,
+html.app-mode nav,
+html.app-mode button,
+html.app-mode .app-chrome {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html.app-mode input,
+html.app-mode textarea,
+html.app-mode select,
+html.app-mode [contenteditable="true"],
+html.app-mode .selectable-text,
+html.app-mode .selectable-text * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+
+/* Hide website-only elements when running in installed app mode */
+html.app-mode .web-only-seo,
+html.app-mode .web-only-chrome,
+html.app-mode .web-site-footer {
+  display: none !important;
+}
+
+/* Safe area header & scrollable main padding above fixed bottom tab bar */
+html.app-mode .app-top-bar {
+  padding-top: env(safe-area-inset-top, 0px);
+  background: rgba(10, 13, 20, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+html.app-mode .app-main-content {
+  padding-left: 16px;
+  padding-right: 16px;
+  padding-top: 16px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+html.app-mode .app-tab-panel {
+  animation: appTabEnter 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Consistent type scale in app mode */
+html.app-mode .app-title-text {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+html.app-mode .app-section-text {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+
+html.app-mode .app-body-text {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+html.app-mode .app-caption-text {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Tactile press feedback on interactive controls & cards (scale 0.97 / 100ms) */
+html.app-mode button,
+html.app-mode a[role="button"],
+html.app-mode .app-pressable {
+  transition: transform 100ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+
+html.app-mode button:active:not(:disabled),
+html.app-mode a[role="button"]:active,
+html.app-mode .app-pressable:active {
+  transform: scale(0.97);
+}
+
+/* Material 3 bottom sheet animations */
+html.app-mode .app-sheet-backdrop {
+  animation: appBackdropFade 200ms ease-out;
+}
+
+html.app-mode .app-sheet-panel {
+  animation: appSheetSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Material 3 Toggle Switch styling in app mode */
+html.app-mode .m3-switch {
+  width: 52px;
+  height: 32px;
+  border-radius: 9999px;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  border-width: 2px;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+html.app-mode .m3-switch--off {
+  background-color: #1e293b;
+  border-color: #64748b;
+}
+
+html.app-mode .m3-switch--on {
+  background-color: #6366f1;
+  border-color: #6366f1;
+}
+
+html.app-mode .m3-switch-thumb {
+  border-radius: 9999px;
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), width 150ms ease, height 150ms ease, background-color 150ms ease;
+}
+
+html.app-mode .m3-switch--off .m3-switch-thumb {
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+  background-color: #cbd5e1;
+  transform: translateX(0);
+}
+
+html.app-mode .m3-switch--on .m3-switch-thumb {
+  width: 24px;
+  height: 24px;
+  background-color: #ffffff;
+  transform: translateX(20px);
+}
+
+/* Material 3 List Row */
+html.app-mode .m3-list-row {
+  min-height: 56px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Consistent 12-16px card radius on app-mode cards */
+html.app-mode .app-card {
+  border-radius: 16px !important;
 }

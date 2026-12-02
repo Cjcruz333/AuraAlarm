@@ -11,8 +11,11 @@ import {
   X
 } from 'lucide-react';
 import { nativeAlarmService } from '../services/nativeAlarm.js';
+import { BottomSheet } from './BottomSheet.jsx';
+import { useAppMode } from '../utils/appMode.js';
 
 export const AndroidAlarmPermissionModal = ({ isOpen, onClose }) => {
+  const isAppMode = useAppMode();
   const [permissions, setPermissions] = useState({
     exactAlarm: false,
     notifications: false,
@@ -49,8 +52,16 @@ export const AndroidAlarmPermissionModal = ({ isOpen, onClose }) => {
   const allGranted = permissions.exactAlarm && permissions.notifications && permissions.batteryOptimization;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-lg bg-slate-900 border border-indigo-500/30 rounded-3xl p-6 shadow-2xl relative overflow-hidden max-h-[90vh] overflow-y-auto">
+    <BottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      isAppMode={isAppMode}
+      maxWidthClass="max-w-lg"
+      hideHeader
+      noBodyPadding
+      panelClassName="bg-slate-900 border-indigo-500/30"
+    >
+      <div className="w-full p-5 sm:p-6 relative overflow-x-hidden overflow-y-auto overscroll-contain">
         
         {/* Glow decoration */}
         <div className="absolute -top-24 -right-24 w-48 h-48 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
@@ -262,6 +273,6 @@ export const AndroidAlarmPermissionModal = ({ isOpen, onClose }) => {
         </div>
 
       </div>
-    </div>
+    </BottomSheet>
   );
 };

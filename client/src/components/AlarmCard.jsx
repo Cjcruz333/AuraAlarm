@@ -2,11 +2,13 @@ import React from 'react';
 import { Volume2, Heart, Play, Edit3, Trash2, Globe, Clock, Sun, Moon } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { notificationService } from '../services/notificationService.js';
+import { triggerHaptic, useAppMode } from '../utils/appMode.js';
 
 const FULL_DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleAmPm }) => {
   const { t, formatTime } = useSettings();
+  const isAppMode = useAppMode();
   const allDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   const hourNumber = parseInt(String(alarm.time || '00:00').split(':')[0], 10) || 0;
@@ -43,7 +45,7 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
   })();
 
   return (
-    <div className={`relative overflow-hidden rounded-2xl p-5 sm:p-6 transition-all duration-300 border ${
+    <div className={`app-card relative overflow-hidden rounded-2xl p-4 sm:p-6 transition-all duration-300 border ${
       alarm.active 
         ? 'glass-card border-indigo-500/30 shadow-lg shadow-indigo-500/5' 
         : 'bg-slate-900/40 border-slate-800/60 opacity-60'
@@ -63,6 +65,7 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  triggerHaptic(10);
                   onToggleAmPm(alarm.id);
                 }}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-extrabold rounded-lg transition-all border shadow-sm ${
@@ -131,29 +134,47 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
         </div>
 
         {/* Right: Toggle Switch & Actions */}
-        <div className="flex flex-col items-end gap-3">
+        <div className="flex flex-col items-end gap-3 shrink-0">
           
-          {/* Active Toggle Switch */}
+          {/* Active Toggle Switch (Material 3 in app-mode, standard on web) */}
           <button
-            onClick={() => onToggle(alarm.id)}
-            className={`w-13 h-7 flex items-center rounded-full p-1 transition-colors duration-200 ${
-              alarm.active ? 'bg-indigo-600' : 'bg-slate-800'
-            }`}
+            type="button"
+            role="switch"
+            aria-checked={Boolean(alarm.active)}
+            onClick={() => {
+              triggerHaptic(10);
+              onToggle(alarm.id);
+            }}
+            className={
+              isAppMode
+                ? `m3-switch ${alarm.active ? 'm3-switch--on' : 'm3-switch--off'}`
+                : `w-13 h-7 flex items-center rounded-full p-1 transition-colors duration-200 ${
+                    alarm.active ? 'bg-indigo-600' : 'bg-slate-800'
+                  }`
+            }
             title={t(alarm.active ? 'Disable alarm' : 'Enable alarm')}
           >
             <div
-              className={`bg-white w-5 h-5 rounded-full shadow-md transform transition-transform duration-200 ${
-                alarm.active ? 'translate-x-6' : 'translate-x-0'
-              }`}
+              className={
+                isAppMode
+                  ? 'm3-switch-thumb shadow-md'
+                  : `bg-white w-5 h-5 rounded-full shadow-md transform transition-transform duration-200 ${
+                      alarm.active ? 'translate-x-6' : 'translate-x-0'
+                    }`
+              }
             />
           </button>
 
           {/* Action buttons */}
-          <div className="flex items-center gap-1 mt-2">
+          <div className="flex items-center gap-1 mt-1">
             {/* Test Alarm Preview Button */}
             <button
-              onClick={() => onTest(alarm)}
-              className="p-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/20 transition-colors"
+              type="button"
+              onClick={() => {
+                triggerHaptic(10);
+                onTest(alarm);
+              }}
+              className={`${isAppMode ? 'min-w-[40px] min-h-[40px] flex items-center justify-center' : 'p-2'} rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/20 transition-colors`}
               title={t('Test Alarm Screen Preview')}
             >
               <Play className="w-3.5 h-3.5" />
@@ -161,8 +182,12 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
 
             {/* Edit */}
             <button
-              onClick={() => onEdit(alarm)}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
+              type="button"
+              onClick={() => {
+                triggerHaptic(10);
+                onEdit(alarm);
+              }}
+              className={`${isAppMode ? 'min-w-[40px] min-h-[40px] flex items-center justify-center' : 'p-2'} rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors`}
               title={t('Edit Alarm')}
             >
               <Edit3 className="w-3.5 h-3.5" />
@@ -170,8 +195,12 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
 
             {/* Delete */}
             <button
-              onClick={() => onDelete(alarm.id)}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 transition-colors"
+              type="button"
+              onClick={() => {
+                triggerHaptic(10);
+                onDelete(alarm.id);
+              }}
+              className={`${isAppMode ? 'min-w-[40px] min-h-[40px] flex items-center justify-center' : 'p-2'} rounded-xl bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 transition-colors`}
               title={t('Delete Alarm')}
             >
               <Trash2 className="w-3.5 h-3.5" />

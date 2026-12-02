@@ -13,7 +13,10 @@ import {
   ExternalLink
 } from 'lucide-react';
 
+import { useAppMode } from '../utils/appMode.js';
+
 export const InstallAppModal = ({ isOpen, onClose }) => {
+  const isAppMode = useAppMode();
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isStandalone, setIsStandalone] = useState(false);
   const [currentUrl, setCurrentUrl] = useState('');
@@ -35,7 +38,7 @@ export const InstallAppModal = ({ isOpen, onClose }) => {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen || isAppMode) return null;
 
   const handleNativeInstall = async () => {
     if (deferredPrompt) {
