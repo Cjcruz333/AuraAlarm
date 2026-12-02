@@ -729,12 +729,12 @@ export default function App() {
       )}
 
       {/* Main Content Area */}
-      <main className={`flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 ${isAppMode ? 'app-main-content' : ''}`}>
+      <main className={`flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7 ${isAppMode ? 'app-main-content' : ''}`}>
         <div key={isAppMode ? activeTab : 'web'} className={isAppMode ? 'app-tab-panel' : undefined}>
         
         {/* TAB 1: ALARMS */}
         {activeTab === 'alarms' && (
-          <div className="space-y-5 sm:space-y-8 animate-fadeIn">
+          <div className="space-y-5 sm:space-y-7 animate-fadeIn">
             {/* Concise 1-line summary on first screen */}
             <p className="text-xs sm:text-sm text-slate-400 font-medium">
               Smart alarm clock with sleep soundscapes, a global world clock, and local alarms saved right on your device.
@@ -742,67 +742,157 @@ export default function App() {
 
             {/* Public Landing Section for Unauthenticated Web Visitors (hidden in app-mode) */}
             {!user && !isAppMode && (
-              <div className="rounded-3xl glass-panel border border-indigo-500/30 p-6 sm:p-10 bg-gradient-to-br from-indigo-950/60 via-slate-950 to-slate-900/90 shadow-2xl relative overflow-hidden">
-                <div className="max-w-3xl">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-semibold mb-4">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>7-Day Free Trial • No Credit Card Required to Start</span>
+              <div className="rounded-3xl glass-panel border border-indigo-500/30 p-6 sm:p-8 lg:p-9 bg-gradient-to-br from-indigo-950/60 via-slate-950 to-slate-900/90 shadow-2xl relative overflow-hidden">
+                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] gap-8 lg:gap-10 items-center">
+                  {/* Left Column (~55% on desktop): Headline, Copy, 3 Feature Cards & CTAs */}
+                  <div className="min-w-0">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-semibold mb-3.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span>7-Day Free Trial • No Credit Card Required to Start</span>
+                    </div>
+                    <h1 className="text-3xl sm:text-4xl xl:text-[2.5rem] font-extrabold tracking-tight text-white mb-3.5 leading-[1.15]">
+                      Wake Up Energized with Smart Loved-One Alarms &amp; Sleep Soundscapes
+                    </h1>
+                    <p className="text-base sm:text-[17px] text-slate-300 mb-6 leading-relaxed">
+                      AuraAlarm transforms your wake-up routine with personalized voice greetings, soothing 528Hz Solfeggio frequencies, and automatic loved-one arrival peace-of-mind alerts.
+                    </p>
+
+                    {/* 3 Core Benefits */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-6">
+                      <div className="p-4 lg:p-3.5 xl:p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
+                        <div className="w-9 h-9 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 mb-2.5">
+                          <Heart className="w-5 h-5 fill-pink-500/30 text-pink-400" />
+                        </div>
+                        <h3 className="text-sm font-bold text-white mb-1">Loved-One Wake Calls</h3>
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                          Wake up to your special someone&apos;s photo and custom spoken morning greeting every day.
+                        </p>
+                      </div>
+
+                      <div className="p-4 lg:p-3.5 xl:p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
+                        <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 mb-2.5">
+                          <Moon className="w-5 h-5 text-indigo-400" />
+                        </div>
+                        <h3 className="text-sm font-bold text-white mb-1">VIP Sleep Aid Sounds</h3>
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                          Fall asleep naturally to rain on window, ocean tides, and 528Hz healing frequencies.
+                        </p>
+                      </div>
+
+                      <div className="p-4 lg:p-3.5 xl:p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
+                        <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-2.5">
+                          <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                        </div>
+                        <h3 className="text-sm font-bold text-white mb-1">Encrypted &amp; Reliable</h3>
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                          Runs smoothly in your browser with screen wake-lock, loud chimes, and zero clutter.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Call to Action Buttons */}
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
+                      <button
+                        onClick={() => openAuth('register')}
+                        className="w-full sm:w-auto flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-extrabold text-base shadow-xl shadow-indigo-600/30 transition-all hover:scale-[1.02] active:scale-95"
+                      >
+                        <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
+                        <span>Start Free 7-Day Trial</span>
+                      </button>
+                      <button
+                        onClick={() => openAuth('login')}
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-sm border border-slate-700 transition-all"
+                      >
+                        <span>Already have an account? Sign In</span>
+                      </button>
+                    </div>
                   </div>
-                  <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white mb-4 leading-tight">
-                    Wake Up Energized with Smart Loved-One Alarms & Sleep Soundscapes
-                  </h1>
-                  <p className="text-base sm:text-lg text-slate-300 mb-8 leading-relaxed">
-                    AuraAlarm transforms your wake-up routine with personalized voice greetings, soothing 528Hz Solfeggio frequencies, and automatic loved-one arrival peace-of-mind alerts.
-                  </p>
 
-                  {/* 3 Core Benefits */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-                    <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
-                      <div className="w-9 h-9 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 mb-3">
-                        <Heart className="w-5 h-5 fill-pink-500/30 text-pink-400" />
+                  {/* Right Column (~45% on 1024px+): Pure HTML/CSS App Preview Card (decorative only) */}
+                  <div className="hidden lg:flex items-center justify-center min-w-0 relative" aria-hidden="true">
+                    <div className="absolute -inset-6 bg-gradient-to-tr from-indigo-600/20 via-violet-500/10 to-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
+                    <div className="relative w-full max-w-[380px] rounded-[2rem] border border-slate-700/80 bg-[#0b0f19]/95 p-4 shadow-2xl shadow-black/60 space-y-3.5">
+                      {/* Phone Notch / Status Accent */}
+                      <div className="flex items-center justify-between px-1">
+                        <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
+                          AuraAlarm Live
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-300">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                          Active
+                        </span>
                       </div>
-                      <h3 className="text-sm font-bold text-white mb-1">Loved-One Wake Calls</h3>
-                      <p className="text-xs text-slate-400 leading-relaxed">
-                        Wake up to your special someone's photo and custom spoken morning greeting every day.
-                      </p>
-                    </div>
 
-                    <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 mb-3">
-                        <Moon className="w-5 h-5 text-indigo-400" />
+                      {/* Loved-One Greeting Header */}
+                      <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-pink-500 p-[2px] shrink-0">
+                          <div className="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-xs font-extrabold text-indigo-200">
+                            C
+                          </div>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-white truncate">
+                            Good morning, champion!
+                          </p>
+                          <p className="text-[11px] text-slate-400 truncate">
+                            Loved-one greeting ready · &ldquo;Today is yours&rdquo;
+                          </p>
+                        </div>
+                        <Heart className="w-4 h-4 text-pink-400 fill-pink-500/30 shrink-0" />
                       </div>
-                      <h3 className="text-sm font-bold text-white mb-1">VIP Sleep Aid Sounds</h3>
-                      <p className="text-xs text-slate-400 leading-relaxed">
-                        Fall asleep naturally to rain on window, ocean tides, and 528Hz healing frequencies.
-                      </p>
-                    </div>
 
-                    <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
-                      <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-3">
-                        <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                      {/* Main Preview Alarm Card */}
+                      <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-900 via-[#12192b] to-indigo-950/50 border border-indigo-500/35 shadow-lg space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
+                              Morning Wake-Up
+                            </span>
+                            <div className="text-3xl font-extrabold tracking-tight text-white font-mono mt-0.5">
+                              06:30 <span className="text-base font-bold text-indigo-300">AM</span>
+                            </div>
+                          </div>
+                          {/* CSS-only Active Toggle Switch */}
+                          <div className="w-11 h-6 rounded-full bg-indigo-600 p-0.5 flex items-center justify-end shadow-inner">
+                            <span className="w-5 h-5 rounded-full bg-white shadow" />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d) => (
+                            <span
+                              key={d}
+                              className="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/30 text-[10px] font-bold text-indigo-200"
+                            >
+                              {d}
+                            </span>
+                          ))}
+                          {['Sat', 'Sun'].map((d) => (
+                            <span
+                              key={d}
+                              className="px-2 py-0.5 rounded-md bg-slate-800/80 text-[10px] font-semibold text-slate-500"
+                            >
+                              {d}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                      <h3 className="text-sm font-bold text-white mb-1">Encrypted & Reliable</h3>
-                      <p className="text-xs text-slate-400 leading-relaxed">
-                        Runs smoothly in your browser with screen wake-lock, loud chimes, and zero clutter.
-                      </p>
-                    </div>
-                  </div>
 
-                  {/* Call to Action Buttons & Screenshot Area */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-                    <button
-                      onClick={() => openAuth('register')}
-                      className="flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-extrabold text-base shadow-xl shadow-indigo-600/30 transition-all hover:scale-105 active:scale-95"
-                    >
-                      <Sparkles className="w-5 h-5 text-amber-300" />
-                      <span>Start Free 7-Day Trial</span>
-                    </button>
-                    <button
-                      onClick={() => openAuth('login')}
-                      className="flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-sm border border-slate-700 transition-all"
-                    >
-                      <span>Already have an account? Sign In</span>
-                    </button>
+                      {/* Sleep-Sound Chip & Safe Status */}
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 min-w-0 flex-1">
+                          <span className="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
+                            <Moon className="w-3.5 h-3.5" />
+                          </span>
+                          <span className="text-[11px] font-semibold text-slate-200 truncate">
+                            528Hz Solfeggio · Sleep Aid
+                          </span>
+                        </div>
+                        <span className="px-2.5 py-2 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-[11px] font-bold text-indigo-300 shrink-0">
+                          45m
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
