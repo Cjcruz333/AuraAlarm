@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
 
-export const APP_VERSION = '1.4';
+export const APP_VERSION = '1.5';
 
 /**
  * Detects whether AuraAlarm is running as an installed app

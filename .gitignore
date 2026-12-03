@@ -12,3 +12,4 @@ client/dist/
 !client/.env.firebase
 *.jks
 keystore.properties
+backups/
