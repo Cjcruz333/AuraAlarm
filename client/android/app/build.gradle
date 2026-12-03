@@ -29,11 +29,8 @@ android {
                 storePassword props['storePassword']
                 keyAlias props['keyAlias']
                 keyPassword props['keyPassword']
-            } else {
-                storeFile file('../auraalarm-release-key.jks')
-                storePassword 'AuraAlarm2026SecureKey!'
-                keyAlias 'auraalarm'
-                keyPassword 'AuraAlarm2026SecureKey!'
+            } else if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }) {
+                throw new GradleException("Missing ${keystorePropsFile.absolutePath}. Create client/android/keystore.properties with storeFile, storePassword, keyAlias, and keyPassword before building a release.")
             }
             v1SigningEnabled true
             v2SigningEnabled true
