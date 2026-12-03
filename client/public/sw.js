@@ -1,6 +1,6 @@
 // Service Worker for AuraAlarm Progressive Web App
 
-const CACHE_NAME = 'aura-alarm-v14';
+const CACHE_NAME = 'aura-alarm-v15';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

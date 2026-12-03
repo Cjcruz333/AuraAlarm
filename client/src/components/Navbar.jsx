@@ -49,14 +49,30 @@ export const Navbar = ({
 }) => {
   const { user, logout } = useAuth();
   const { currentTime } = useAlarm();
-  const { t, locale, formatTime } = useSettings();
+  const { t, locale } = useSettings();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isAccountDropdownOpen, setIsAccountDropdownOpen] = useState(false);
   const [showAlarmHistory, setShowAlarmHistory] = useState(false);
   const [alarmLogs, setAlarmLogs] = useState([]);
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
 
   const moreContainerRef = useRef(null);
   const accountContainerRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mql = window.matchMedia('(max-width: 767px)');
+    const update = () => setIsMobileViewport(mql.matches);
+    update();
+    if (mql.addEventListener) {
+      mql.addEventListener('change', update);
+      return () => mql.removeEventListener('change', update);
+    }
+    mql.addListener(update);
+    return () => mql.removeListener(update);
+  }, []);
 
   useEffect(() => {
     const handleOutsideOrEsc = (e) => {
@@ -89,7 +105,11 @@ export const Navbar = ({
     setShowAlarmHistory(prev => !prev);
   };
 
-  const formattedTime = formatTime(currentTime);
+  const formattedTime = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h12'
+  }).format(currentTime);
 
   const formattedDate = currentTime.toLocaleDateString(locale, {
     weekday: 'short',
@@ -200,8 +220,10 @@ export const Navbar = ({
                     <span className="shrink-0">{greeting}</span>
                   )}
                 </p>
-                <p className="text-xs leading-4 text-slate-300 font-medium truncate whitespace-nowrap block max-w-full">
-                  {formattedDate} • {formattedTime}
+                <p className="flex items-center gap-1 text-[11px] sm:text-xs leading-4 text-slate-300 font-medium min-w-0 max-w-full whitespace-nowrap overflow-hidden">
+                  <span className="truncate min-w-0">{formattedDate}</span>
+                  <span className="shrink-0" aria-hidden="true">•</span>
+                  <span className="shrink-0 text-slate-200 font-semibold tabular-nums">{formattedTime}</span>
                 </p>
               </div>
             </div>
@@ -261,29 +283,57 @@ export const Navbar = ({
 
   return (
     <header className="sticky top-0 z-40 w-full glass-panel border-b border-slate-800/80 pwa-safe-area-top">
-      <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8">
+      <div className="max-w-[1200px] mx-auto px-2.5 sm:px-6 lg:px-8">
         {/* Top Row: Brand/Greeting on left + at most 3 actions on right */}
-        <div className="flex items-center justify-between gap-2 min-h-[64px] py-2 w-full min-w-0">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 min-h-[64px] py-2 w-full min-w-0">
           {/* Logo, Title & Greeting */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 mr-1">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <img
               src="/icons/icon.svg"
               alt="AuraAlarm"
-              className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl shadow-lg shadow-indigo-500/20 shrink-0"
+              className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl shadow-lg shadow-indigo-500/20 shrink-0"
             />
             <div className="min-w-0 flex-1 overflow-hidden">
-              <span className="block text-[15px] sm:text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent whitespace-nowrap">
+              <span className="block text-[15px] leading-5 sm:text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent whitespace-nowrap">
                 AuraAlarm
               </span>
+              {/* Phone (< 640px): Line 1 = Greeting (never truncated) + name (ellipsis if long), Line 2 = Date • Live Clock */}
               <p
-                className="text-xs text-slate-300 font-medium truncate block max-w-full"
-                title={user ? `${greeting}, ${user.name || user.email || shortName}` : `${greeting} • ${formattedTime}`}
+                className="flex sm:hidden items-center gap-1 text-[11px] leading-4 text-slate-100 font-semibold min-w-0 max-w-full whitespace-nowrap overflow-hidden"
+                title={appSubtitle}
               >
-                <span className="hidden sm:inline">{formattedDate} • </span>
-                <span className="text-slate-100 font-semibold truncate">
-                  {user ? `${greeting}, ${shortName}` : greeting}
-                </span>
-                <span className="hidden sm:inline"> • {formattedTime}</span>
+                {user ? (
+                  <>
+                    <span className="shrink-0 whitespace-nowrap">{greeting},</span>
+                    <span className="truncate min-w-0">{shortName}</span>
+                  </>
+                ) : (
+                  <span className="shrink-0 whitespace-nowrap">{greeting}</span>
+                )}
+              </p>
+              <p className="flex sm:hidden items-center gap-1 text-[11px] leading-4 text-slate-300 font-medium min-w-0 max-w-full whitespace-nowrap overflow-hidden">
+                <span className="truncate min-w-0">{formattedDate}</span>
+                <span className="shrink-0" aria-hidden="true">•</span>
+                <span className="shrink-0 text-slate-200 font-semibold tabular-nums">{formattedTime}</span>
+              </p>
+
+              {/* Tablet/Desktop (>= 640px): Single-line Date • Greeting, Name • Live Clock */}
+              <p
+                className="hidden sm:flex items-center gap-1.5 text-xs text-slate-300 font-medium min-w-0 max-w-full whitespace-nowrap overflow-hidden"
+                title={appSubtitle}
+              >
+                <span className="shrink-0">{formattedDate}</span>
+                <span className="shrink-0" aria-hidden="true">•</span>
+                {user ? (
+                  <span className="flex items-center gap-1 min-w-0">
+                    <span className="shrink-0 text-slate-100 font-semibold whitespace-nowrap">{greeting},</span>
+                    <span className="truncate min-w-0 text-slate-100 font-semibold">{shortName}</span>
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-slate-100 font-semibold whitespace-nowrap">{greeting}</span>
+                )}
+                <span className="shrink-0" aria-hidden="true">•</span>
+                <span className="shrink-0 text-slate-200 font-semibold tabular-nums">{formattedTime}</span>
               </p>
             </div>
           </div>
@@ -295,11 +345,12 @@ export const Navbar = ({
                 href="/auraalarm.apk"
                 download="auraalarm.apk"
                 onClick={() => trackDownloadAppClick('android_header')}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-200 border border-indigo-500/40 text-xs font-bold transition-all whitespace-nowrap shrink-0"
+                aria-label="Get Android App"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-200 border border-indigo-500/40 text-xs font-bold transition-all whitespace-nowrap shrink-0"
                 title="Download AuraAlarm Android APK"
               >
                 <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-300 shrink-0" />
-                <span className="sm:hidden">App</span>
+                <span className="sm:hidden max-[375px]:hidden">App</span>
                 <span className="hidden sm:inline">Get Android App</span>
               </a>
             )}
@@ -308,7 +359,7 @@ export const Navbar = ({
             <button
               type="button"
               onClick={onOpenUpgrade}
-              className={`min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all duration-200 shadow-md whitespace-nowrap shrink-0 ${
+              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all duration-200 shadow-md whitespace-nowrap shrink-0 ${
                 user?.isPro
                   ? 'bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-500/25 border border-amber-400 text-amber-200'
                   : isTrialActive
@@ -341,7 +392,7 @@ export const Navbar = ({
               <button
                 type="button"
                 onClick={onOpenBiometrics}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0"
                 title="Sign In or Create Account"
               >
                 <ShieldCheck className="hidden sm:inline w-4 h-4 text-emerald-400 shrink-0" />
@@ -577,7 +628,7 @@ export const Navbar = ({
                 setIsMoreOpen(open => !open);
               }}
               aria-expanded={isMoreOpen}
-              aria-haspopup="menu"
+              aria-haspopup={isMobileViewport ? 'dialog' : 'menu'}
               aria-label={t('More')}
               className={`w-full sm:w-auto min-h-[48px] sm:min-h-[44px] min-w-0 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
                 isMoreActive || isMoreOpen
@@ -637,12 +688,14 @@ export const Navbar = ({
         {/* Mobile Bottom Sheet for "More" (< 768px on web) */}
         <div className="md:hidden">
           <BottomSheet
-            isOpen={isMoreOpen}
+            isOpen={isMoreOpen && isMobileViewport}
             onClose={() => setIsMoreOpen(false)}
             title={t('More Tools')}
             subtitle="Additional AuraAlarm sections"
             icon={LayoutGrid}
             isAppMode={false}
+            variant="sheet"
+            trapHistoryBack
           >
             <div className="space-y-2">
               {moreItems.map((item) => {
@@ -657,7 +710,7 @@ export const Navbar = ({
                       setIsMoreOpen(false);
                       setActiveTab(item.id);
                     }}
-                    className={`m3-list-row w-full min-h-[56px] text-left border transition-colors ${
+                    className={`m3-list-row w-full min-h-[56px] text-left border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
                       active
                         ? 'bg-indigo-500/15 border-indigo-500/40'
                         : 'bg-slate-900/75 border-slate-800/90 hover:bg-slate-800/80'
