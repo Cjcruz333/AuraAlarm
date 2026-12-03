@@ -31,6 +31,7 @@ export const BottomSheet = ({
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const startYRef = useRef(null);
+  const dragOffsetRef = useRef(0);
   const panelRef = useRef(null);
   const closeBtnRef = useRef(null);
   const bodyRef = useRef(null);
@@ -42,6 +43,7 @@ export const BottomSheet = ({
 
   useEffect(() => {
     if (!isOpen) {
+      dragOffsetRef.current = 0;
       setDragOffset(0);
       setIsDragging(false);
     }
@@ -137,6 +139,7 @@ export const BottomSheet = ({
   const handleTouchStart = (e) => {
     if (!canClose || !isSheet) return;
     startYRef.current = e.touches?.[0]?.clientY ?? null;
+    dragOffsetRef.current = 0;
     setIsDragging(true);
   };
 
@@ -144,13 +147,16 @@ export const BottomSheet = ({
     if (!canClose || !isSheet || startYRef.current === null) return;
     const currentY = e.touches?.[0]?.clientY ?? startYRef.current;
     const delta = Math.max(0, currentY - startYRef.current);
+    dragOffsetRef.current = delta;
     setDragOffset(delta);
   };
 
   const handleTouchEnd = () => {
     if (!canClose || !isSheet) return;
     setIsDragging(false);
-    if (dragOffset > (isMobileWebSheet ? 75 : 85)) {
+    const currentOffset = dragOffsetRef.current;
+    dragOffsetRef.current = 0;
+    if (currentOffset > (isMobileWebSheet ? 75 : 85)) {
       triggerHaptic(10);
       setDragOffset(0);
       onClose?.();
@@ -164,6 +170,7 @@ export const BottomSheet = ({
     if (!canClose || !isMobileWebSheet) return;
     if ((bodyRef.current?.scrollTop ?? 0) <= 0) {
       startYRef.current = e.touches?.[0]?.clientY ?? null;
+      dragOffsetRef.current = 0;
     } else {
       startYRef.current = null;
     }
@@ -173,6 +180,7 @@ export const BottomSheet = ({
     if (!canClose || !isMobileWebSheet || startYRef.current === null) return;
     if ((bodyRef.current?.scrollTop ?? 0) > 0) {
       startYRef.current = null;
+      dragOffsetRef.current = 0;
       setIsDragging(false);
       setDragOffset(0);
       return;
@@ -180,8 +188,10 @@ export const BottomSheet = ({
     const currentY = e.touches?.[0]?.clientY ?? startYRef.current;
     const delta = currentY - startYRef.current;
     if (delta > 12) {
+      const nextOffset = delta - 12;
+      dragOffsetRef.current = nextOffset;
       setIsDragging(true);
-      setDragOffset(delta - 12);
+      setDragOffset(nextOffset);
     }
   };
 

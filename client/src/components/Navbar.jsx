@@ -695,6 +695,7 @@ export const Navbar = ({
             icon={LayoutGrid}
             isAppMode={false}
             variant="sheet"
+            backdropClassName="md:hidden"
             trapHistoryBack
           >
             <div className="space-y-2">
