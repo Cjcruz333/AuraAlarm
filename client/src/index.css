@@ -197,11 +197,13 @@ html.app-mode .app-pressable:active {
   transform: scale(0.97);
 }
 
-/* Material 3 bottom sheet animations */
+/* Material 3 bottom sheet animations (used in both app mode and mobile web sheets) */
+.app-sheet-backdrop,
 html.app-mode .app-sheet-backdrop {
   animation: appBackdropFade 200ms ease-out;
 }
 
+.app-sheet-panel,
 html.app-mode .app-sheet-panel {
   animation: appSheetSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1);
   border-top-left-radius: 24px;

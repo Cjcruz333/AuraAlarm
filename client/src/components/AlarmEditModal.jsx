@@ -800,7 +800,7 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
                   onChange={(e) => setGreetingEnabled(e.target.checked)}
                   className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4 bg-slate-900 border-slate-700"
                 />
-                <span>Time Greeting ("Good morning/afternoon/evening")</span>
+                <span>Time Greeting ("Good night/morning/afternoon/evening")</span>
               </label>
 
               <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
