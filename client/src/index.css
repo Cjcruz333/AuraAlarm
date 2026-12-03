@@ -208,6 +208,9 @@ html.app-mode .app-sheet-panel {
   animation: appSheetSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1);
   border-top-left-radius: 24px;
   border-top-right-radius: 24px;
+}
+
+html.app-mode .app-sheet-panel {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 

@@ -25,6 +25,7 @@ export const BottomSheet = ({
   trapHistoryBack = false,
   children
 }) => {
+  const isMobileWebSheet = variant === 'sheet';
   const isSheet = variant ? variant === 'sheet' : isAppMode;
   const titleId = useId();
   const [dragOffset, setDragOffset] = useState(0);
@@ -48,7 +49,7 @@ export const BottomSheet = ({
 
   // Lock background scroll while a bottom sheet is open so the page behind cannot move
   useEffect(() => {
-    if (!isOpen || !isSheet || typeof document === 'undefined') return undefined;
+    if (!isOpen || !isMobileWebSheet || typeof document === 'undefined') return undefined;
     const htmlEl = document.documentElement;
     const bodyEl = document.body;
     const prevHtmlOverflow = htmlEl.style.overflow;
@@ -64,7 +65,7 @@ export const BottomSheet = ({
       bodyEl.style.overflow = prevBodyOverflow;
       htmlEl.style.overscrollBehavior = prevHtmlOverscroll;
     };
-  }, [isOpen, isSheet]);
+  }, [isOpen, isMobileWebSheet]);
 
   // Keyboard accessibility: Escape closes sheet, move focus in on open and restore on close
   useEffect(() => {
@@ -77,6 +78,24 @@ export const BottomSheet = ({
       if (e.key === 'Escape' && canClose) {
         e.stopPropagation();
         onCloseRef.current?.();
+        return;
+      }
+
+      if (isMobileWebSheet && e.key === 'Tab') {
+        const focusable = panelRef.current?.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusable?.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     document.addEventListener('keydown', handleKeyDown);
@@ -84,11 +103,11 @@ export const BottomSheet = ({
       document.removeEventListener('keydown', handleKeyDown);
       prevFocused?.focus?.({ preventScroll: true });
     };
-  }, [isOpen, canClose]);
+  }, [isOpen, canClose, isMobileWebSheet]);
 
   // Support Android/browser Back button closing the sheet on mobile web without navigating away
   useEffect(() => {
-    if (!isOpen || !canClose || !trapHistoryBack || isAppMode || typeof window === 'undefined') {
+    if (!isOpen || !canClose || !trapHistoryBack || !isMobileWebSheet || isAppMode || typeof window === 'undefined') {
       return undefined;
     }
 
@@ -111,7 +130,7 @@ export const BottomSheet = ({
         window.history.back();
       }
     };
-  }, [isOpen, canClose, trapHistoryBack, isAppMode]);
+  }, [isOpen, canClose, trapHistoryBack, isMobileWebSheet, isAppMode]);
 
   if (!isOpen) return null;
 
@@ -131,7 +150,7 @@ export const BottomSheet = ({
   const handleTouchEnd = () => {
     if (!canClose || !isSheet) return;
     setIsDragging(false);
-    if (dragOffset > 75) {
+    if (dragOffset > (isMobileWebSheet ? 75 : 85)) {
       triggerHaptic(10);
       setDragOffset(0);
       onClose?.();
@@ -142,7 +161,7 @@ export const BottomSheet = ({
   };
 
   const handleBodyTouchStart = (e) => {
-    if (!canClose || !isSheet) return;
+    if (!canClose || !isMobileWebSheet) return;
     if ((bodyRef.current?.scrollTop ?? 0) <= 0) {
       startYRef.current = e.touches?.[0]?.clientY ?? null;
     } else {
@@ -151,7 +170,7 @@ export const BottomSheet = ({
   };
 
   const handleBodyTouchMove = (e) => {
-    if (!canClose || !isSheet || startYRef.current === null) return;
+    if (!canClose || !isMobileWebSheet || startYRef.current === null) return;
     if ((bodyRef.current?.scrollTop ?? 0) > 0) {
       startYRef.current = null;
       setIsDragging(false);
@@ -179,7 +198,7 @@ export const BottomSheet = ({
       onClick={handleBackdropClick}
       className={`fixed inset-0 z-50 flex ${
         isSheet
-          ? 'items-end justify-center bg-black/75 backdrop-blur-sm app-sheet-backdrop touch-none'
+          ? 'items-end justify-center bg-black/75 backdrop-blur-sm app-sheet-backdrop'
           : 'items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto animate-fadeIn'
       } ${backdropClassName}`}
     >
@@ -199,7 +218,7 @@ export const BottomSheet = ({
         }
         className={`relative w-full overflow-x-hidden flex flex-col bg-[#111623] border border-slate-700/80 shadow-2xl focus:outline-none ${
           isSheet
-            ? `max-w-lg max-h-[85dvh] rounded-t-[24px] rounded-b-none border-b-0 app-sheet-panel`
+            ? `max-w-lg ${isMobileWebSheet ? 'max-h-[85dvh]' : 'max-h-[88dvh]'} rounded-t-[24px] rounded-b-none border-b-0 app-sheet-panel`
             : `${maxWidthClass} max-h-[92vh] rounded-3xl`
         } ${panelClassName}`}
       >
@@ -269,16 +288,16 @@ export const BottomSheet = ({
         {/* Scrollable Sheet Body */}
         <div
           ref={bodyRef}
-          onTouchStart={handleBodyTouchStart}
-          onTouchMove={handleBodyTouchMove}
-          onTouchEnd={handleTouchEnd}
+          onTouchStart={isMobileWebSheet ? handleBodyTouchStart : undefined}
+          onTouchMove={isMobileWebSheet ? handleBodyTouchMove : undefined}
+          onTouchEnd={isMobileWebSheet ? handleTouchEnd : undefined}
           className={`flex-1 min-h-0 flex flex-col ${
             noBodyPadding
               ? 'overflow-hidden'
-              : 'overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-4 py-4'
+              : `overflow-y-auto overflow-x-hidden overscroll-contain ${isMobileWebSheet ? 'touch-pan-y' : ''} px-4 py-4`
           }`}
           style={
-            !noBodyPadding && isSheet
+            !noBodyPadding && isMobileWebSheet
               ? { paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))' }
               : undefined
           }
@@ -289,5 +308,7 @@ export const BottomSheet = ({
     </div>
   );
 
-  return typeof document !== 'undefined' ? createPortal(sheetTree, document.body) : sheetTree;
+  return isMobileWebSheet && typeof document !== 'undefined'
+    ? createPortal(sheetTree, document.body)
+    : sheetTree;
 };

@@ -49,7 +49,7 @@ export const Navbar = ({
 }) => {
   const { user, logout } = useAuth();
   const { currentTime } = useAlarm();
-  const { t, locale, formatTime } = useSettings();
+  const { t, locale } = useSettings();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isAccountDropdownOpen, setIsAccountDropdownOpen] = useState(false);
   const [showAlarmHistory, setShowAlarmHistory] = useState(false);
@@ -105,7 +105,11 @@ export const Navbar = ({
     setShowAlarmHistory(prev => !prev);
   };
 
-  const formattedTime = formatTime(currentTime);
+  const formattedTime = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h12'
+  }).format(currentTime);
 
   const formattedDate = currentTime.toLocaleDateString(locale, {
     weekday: 'short',
@@ -341,11 +345,12 @@ export const Navbar = ({
                 href="/auraalarm.apk"
                 download="auraalarm.apk"
                 onClick={() => trackDownloadAppClick('android_header')}
+                aria-label="Get Android App"
                 className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-200 border border-indigo-500/40 text-xs font-bold transition-all whitespace-nowrap shrink-0"
                 title="Download AuraAlarm Android APK"
               >
                 <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-300 shrink-0" />
-                <span className="sm:hidden">App</span>
+                <span className="sm:hidden max-[375px]:hidden">App</span>
                 <span className="hidden sm:inline">Get Android App</span>
               </a>
             )}
@@ -354,7 +359,7 @@ export const Navbar = ({
             <button
               type="button"
               onClick={onOpenUpgrade}
-              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all duration-200 shadow-md whitespace-nowrap shrink-0 ${
+              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all duration-200 shadow-md whitespace-nowrap shrink-0 ${
                 user?.isPro
                   ? 'bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-500/25 border border-amber-400 text-amber-200'
                   : isTrialActive
@@ -387,7 +392,7 @@ export const Navbar = ({
               <button
                 type="button"
                 onClick={onOpenBiometrics}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0"
                 title="Sign In or Create Account"
               >
                 <ShieldCheck className="hidden sm:inline w-4 h-4 text-emerald-400 shrink-0" />
@@ -623,7 +628,7 @@ export const Navbar = ({
                 setIsMoreOpen(open => !open);
               }}
               aria-expanded={isMoreOpen}
-              aria-haspopup="menu"
+              aria-haspopup={isMobileViewport ? 'dialog' : 'menu'}
               aria-label={t('More')}
               className={`w-full sm:w-auto min-h-[48px] sm:min-h-[44px] min-w-0 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
                 isMoreActive || isMoreOpen
@@ -683,12 +688,14 @@ export const Navbar = ({
         {/* Mobile Bottom Sheet for "More" (< 768px on web) */}
         <div className="md:hidden">
           <BottomSheet
-            isOpen={isMoreOpen}
+            isOpen={isMoreOpen && isMobileViewport}
             onClose={() => setIsMoreOpen(false)}
             title={t('More Tools')}
             subtitle="Additional AuraAlarm sections"
             icon={LayoutGrid}
             isAppMode={false}
+            variant="sheet"
+            trapHistoryBack
           >
             <div className="space-y-2">
               {moreItems.map((item) => {
@@ -703,7 +710,7 @@ export const Navbar = ({
                       setIsMoreOpen(false);
                       setActiveTab(item.id);
                     }}
-                    className={`m3-list-row w-full min-h-[56px] text-left border transition-colors ${
+                    className={`m3-list-row w-full min-h-[56px] text-left border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
                       active
                         ? 'bg-indigo-500/15 border-indigo-500/40'
                         : 'bg-slate-900/75 border-slate-800/90 hover:bg-slate-800/80'
