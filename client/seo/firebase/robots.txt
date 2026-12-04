@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://auraalarm.web.app/sitemap.xml
+Sitemap: https://auraalarm.com/sitemap.xml
