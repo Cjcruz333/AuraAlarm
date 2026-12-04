@@ -14,12 +14,24 @@ import {
 } from 'lucide-react';
 
 import { useAppMode } from '../utils/appMode.js';
+import { acquireScrollLock, reconcileScrollLock } from '../utils/scrollLock.js';
 
 export const InstallAppModal = ({ isOpen, onClose }) => {
   const isAppMode = useAppMode();
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [isStandalone, setIsStandalone] = useState(false);
   const [currentUrl, setCurrentUrl] = useState('');
+
+  useEffect(() => {
+    if (!isOpen || isAppMode) return undefined;
+    const release = acquireScrollLock();
+    return () => {
+      release();
+      if (typeof queueMicrotask === 'function') {
+        queueMicrotask(() => reconcileScrollLock());
+      }
+    };
+  }, [isOpen, isAppMode]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -54,7 +66,10 @@ export const InstallAppModal = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl overflow-y-auto animate-fadeIn">
+    <div
+      data-scroll-lock-overlay="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl overflow-y-auto animate-fadeIn"
+    >
       <div className="relative w-full max-w-xl glass-panel border border-slate-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl my-8">
         
         {/* Header */}

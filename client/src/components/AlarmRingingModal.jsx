@@ -7,6 +7,7 @@ import { speechService } from '../services/speechService.js';
 import { api } from '../services/api.js';
 import { audioEngine } from '../services/audioService.js';
 import { getLocalGreeting } from '../utils/greeting.js';
+import { acquireScrollLock, reconcileScrollLock } from '../utils/scrollLock.js';
 
 export const AlarmRingingModal = () => {
   const { ringingAlarm, snoozeAlarm, dismissAlarm, currentTime } = useAlarm();
@@ -14,6 +15,17 @@ export const AlarmRingingModal = () => {
   const { t, formatTime, snoozeDurationMinutes } = useSettings();
   const greeting = getLocalGreeting(currentTime);
   const [audioStatus, setAudioStatus] = useState({ state: audioEngine.audioState, detail: '' });
+
+  useEffect(() => {
+    if (!ringingAlarm) return undefined;
+    const release = acquireScrollLock();
+    return () => {
+      release();
+      if (typeof queueMicrotask === 'function') {
+        queueMicrotask(() => reconcileScrollLock());
+      }
+    };
+  }, [ringingAlarm]);
 
   useEffect(() => {
     const unsubscribe = audioEngine.onAudioStateChange((state, detail) => {
@@ -73,7 +85,10 @@ export const AlarmRingingModal = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-2xl animate-fadeIn">
+    <div
+      data-scroll-lock-overlay="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-2xl animate-fadeIn"
+    >
       {/* Dynamic ambient pulsing aura */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-indigo-600/20 rounded-full blur-[120px] animate-pulse-slow" />

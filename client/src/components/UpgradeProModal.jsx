@@ -421,6 +421,8 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
 
         {/* Modal Close Button */}
         <button
+          type="button"
+          aria-label="Close"
           onClick={onClose}
           className="absolute top-3 right-3 sm:top-5 sm:right-5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors z-20"
         >

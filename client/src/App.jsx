@@ -49,6 +49,7 @@ import { nativeAlarmService } from './services/nativeAlarm.js';
 import { useSettings } from './context/SettingsContext.jsx';
 import { useAppMode, triggerHaptic } from './utils/appMode.js';
 import { getLocalGreeting } from './utils/greeting.js';
+import { forceReleaseScrollLock, reconcileScrollLock } from './utils/scrollLock.js';
 import {
   createGuestAlarm,
   updateGuestAlarm,
@@ -126,6 +127,7 @@ export default function App() {
     alarmsLoading,
     setAlarms,
     loadAlarms,
+    ringingAlarm,
     testAlarm,
     milestoneToast,
     setMilestoneToast,
@@ -259,6 +261,27 @@ export default function App() {
     return false;
   };
 
+  // Always reset page scroll to top on tab / More-page switch and clear any leftover scroll lock
+  useEffect(() => {
+    if (!hasAnyOpenSheet && !ringingAlarm) {
+      forceReleaseScrollLock({ restoreScroll: false });
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo(0, 0);
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+  }, [activeTab]);
+
+  // Safety net: ensure scroll lock is always released when no modal or sheet remains open
+  useEffect(() => {
+    if (!hasAnyOpenSheet && !ringingAlarm) {
+      reconcileScrollLock();
+    }
+  }, [hasAnyOpenSheet, ringingAlarm]);
+
   // Sync browser history trap & native Capacitor/Cordova back button in app mode
   useEffect(() => {
     if (!isAppMode) return undefined;
@@ -276,6 +299,10 @@ export default function App() {
 
   useEffect(() => {
     if (!isAppMode) return undefined;
+    const prevRestoration = window.history.scrollRestoration;
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
     const onPopState = () => {
       if (ignoreNextPopRef.current) {
         ignoreNextPopRef.current = false;
@@ -308,6 +335,9 @@ export default function App() {
     } catch {}
 
     return () => {
+      if ('scrollRestoration' in window.history && prevRestoration) {
+        window.history.scrollRestoration = prevRestoration;
+      }
       window.removeEventListener('popstate', onPopState);
       document.removeEventListener('backbutton', onBackButton);
       try {
@@ -647,7 +677,7 @@ export default function App() {
   const showInstallOption = !isIOS && !isAndroidNative && !isAppMode;
 
   return (
-    <div className="min-h-screen bg-[#0a0d14] text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-screen bg-[#0a0d14] text-slate-100 flex flex-col font-sans selection:bg-indigo-500 selection:text-white overflow-x-clip">
       <AppSplash isAppMode={isAppMode} />
       
       {/* Top Navbar */}

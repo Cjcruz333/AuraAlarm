@@ -5,6 +5,7 @@ import './index.css';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { AlarmProvider } from './context/AlarmContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
+import { forceReleaseScrollLock } from './utils/scrollLock.js';
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -17,6 +18,7 @@ class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, errorInfo) {
+    forceReleaseScrollLock();
     console.error('AuraAlarm Render Error:', error, errorInfo);
   }
 
