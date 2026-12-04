@@ -2,6 +2,7 @@ import React, { useId, useRef, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { triggerHaptic } from '../utils/appMode.js';
+import { acquireScrollLock, reconcileScrollLock } from '../utils/scrollLock.js';
 
 /**
  * Native-style Material 3 Bottom Sheet when running in app mode or with variant="sheet",
@@ -49,25 +50,17 @@ export const BottomSheet = ({
     }
   }, [isOpen]);
 
-  // Lock background scroll while a bottom sheet is open so the page behind cannot move
+  // Lock background scroll using shared reference-counted lock across all sheets/modals
   useEffect(() => {
-    if (!isOpen || !isMobileWebSheet || typeof document === 'undefined') return undefined;
-    const htmlEl = document.documentElement;
-    const bodyEl = document.body;
-    const prevHtmlOverflow = htmlEl.style.overflow;
-    const prevBodyOverflow = bodyEl.style.overflow;
-    const prevHtmlOverscroll = htmlEl.style.overscrollBehavior;
-
-    htmlEl.style.overflow = 'hidden';
-    bodyEl.style.overflow = 'hidden';
-    htmlEl.style.overscrollBehavior = 'none';
-
+    if (!isOpen) return undefined;
+    const release = acquireScrollLock();
     return () => {
-      htmlEl.style.overflow = prevHtmlOverflow;
-      bodyEl.style.overflow = prevBodyOverflow;
-      htmlEl.style.overscrollBehavior = prevHtmlOverscroll;
+      release();
+      if (typeof queueMicrotask === 'function') {
+        queueMicrotask(() => reconcileScrollLock());
+      }
     };
-  }, [isOpen, isMobileWebSheet]);
+  }, [isOpen]);
 
   // Keyboard accessibility: Escape closes sheet, move focus in on open and restore on close
   useEffect(() => {
@@ -103,7 +96,9 @@ export const BottomSheet = ({
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      prevFocused?.focus?.({ preventScroll: true });
+      if (prevFocused?.isConnected) {
+        prevFocused.focus?.({ preventScroll: true });
+      }
     };
   }, [isOpen, canClose, isMobileWebSheet]);
 
@@ -167,7 +162,7 @@ export const BottomSheet = ({
   };
 
   const handleBodyTouchStart = (e) => {
-    if (!canClose || !isMobileWebSheet) return;
+    if (!canClose || !isSheet) return;
     if ((bodyRef.current?.scrollTop ?? 0) <= 0) {
       startYRef.current = e.touches?.[0]?.clientY ?? null;
       dragOffsetRef.current = 0;
@@ -177,7 +172,7 @@ export const BottomSheet = ({
   };
 
   const handleBodyTouchMove = (e) => {
-    if (!canClose || !isMobileWebSheet || startYRef.current === null) return;
+    if (!canClose || !isSheet || startYRef.current === null) return;
     if ((bodyRef.current?.scrollTop ?? 0) > 0) {
       startYRef.current = null;
       dragOffsetRef.current = 0;
@@ -298,16 +293,16 @@ export const BottomSheet = ({
         {/* Scrollable Sheet Body */}
         <div
           ref={bodyRef}
-          onTouchStart={isMobileWebSheet ? handleBodyTouchStart : undefined}
-          onTouchMove={isMobileWebSheet ? handleBodyTouchMove : undefined}
-          onTouchEnd={isMobileWebSheet ? handleTouchEnd : undefined}
+          onTouchStart={isSheet ? handleBodyTouchStart : undefined}
+          onTouchMove={isSheet ? handleBodyTouchMove : undefined}
+          onTouchEnd={isSheet ? handleTouchEnd : undefined}
           className={`flex-1 min-h-0 flex flex-col ${
             noBodyPadding
               ? 'overflow-hidden'
-              : `overflow-y-auto overflow-x-hidden overscroll-contain ${isMobileWebSheet ? 'touch-pan-y' : ''} px-4 py-4`
+              : `overflow-y-auto overflow-x-hidden overscroll-contain ${isSheet ? 'touch-pan-y' : ''} px-4 py-4`
           }`}
           style={
-            !noBodyPadding && isMobileWebSheet
+            !noBodyPadding && isSheet
               ? { paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))' }
               : undefined
           }
@@ -318,7 +313,7 @@ export const BottomSheet = ({
     </div>
   );
 
-  return isMobileWebSheet && typeof document !== 'undefined'
+  return typeof document !== 'undefined'
     ? createPortal(sheetTree, document.body)
     : sheetTree;
 };
