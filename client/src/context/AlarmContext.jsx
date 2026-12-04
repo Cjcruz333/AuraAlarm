@@ -13,6 +13,11 @@ import {
   getImportableGuestAlarms,
   clearGuestAlarms
 } from '../utils/guestStorage.js';
+import {
+  FREE_STANDARD_SOUND_ID,
+  FREE_STANDARD_SOUND_NAME,
+  hasPremiumAccess
+} from '../utils/planAccess.js';
 
 // Robust time normalizer supporting 24h ('06:30', '18:45') and 12h ('6:30 AM', '06:30 PM')
 export const normalizeTime = (t) => {
@@ -122,70 +127,68 @@ export const AlarmProvider = ({ children }) => {
     }
   }, [alarms, ringingAlarm]);
 
-  // Load alarms: local guest alarms when signed out, or import + load cloud alarms when signed in with active access.
+  // Load alarms: local guest alarms when signed out, or import + load cloud alarms for all signed-in accounts.
   useEffect(() => {
-    const trialEndsAt = Date.parse(user?.trialEndsAt || '');
-    const isTrialActive = !!user && user.username !== 'demo' && !(user.isPro && user.subscriptionStatus === 'active') && Number.isFinite(trialEndsAt) && trialEndsAt > Date.now();
-    const expiresAt = Date.parse(user?.proExpiresAt || '');
-    const hasPaidSubscription = user?.isPro &&
-      user.username !== 'demo' &&
-      user.subscriptionStatus === 'active' &&
-      (
-        (user.proPlan === 'pro_lifetime' && !user.proExpiresAt) ||
-        (Number.isFinite(expiresAt) && expiresAt > Date.now())
-      );
-
     if (!user) {
       setAlarms(loadGuestAlarms());
       setAlarmsLoading(false);
       return;
     }
 
-    if (isTrialActive || hasPaidSubscription) {
-      const pendingGuest = getImportableGuestAlarms();
-      if (pendingGuest.length > 0 && !importingGuestRef.current) {
-        importingGuestRef.current = true;
-        (async () => {
-          const remaining = [];
-          let importedCount = 0;
-          for (const g of pendingGuest) {
+    const isPremium = hasPremiumAccess(user);
+    const pendingGuest = getImportableGuestAlarms();
+    if (pendingGuest.length > 0 && !importingGuestRef.current) {
+      importingGuestRef.current = true;
+      (async () => {
+        const remaining = [];
+        let importedCount = 0;
+        for (const g of pendingGuest) {
+          try {
+            const { id: _gid, isDefaultSample: _ds, ...rest } = g;
+            if (typeof rest.photoUrl === 'string' && rest.photoUrl.startsWith('blob:')) rest.photoUrl = '';
+            if (typeof rest.customSoundUrl === 'string' && rest.customSoundUrl.startsWith('blob:')) rest.customSoundUrl = '';
+            const payload = isPremium
+              ? rest
+              : {
+                  ...rest,
+                  soundId: FREE_STANDARD_SOUND_ID,
+                  soundName: FREE_STANDARD_SOUND_NAME,
+                  customSoundUrl: '',
+                  photoUrl: '',
+                  lovedOneName: '',
+                  customMessage: '',
+                  greetingEnabled: false,
+                  speechGreeting: false,
+                  e2eeEncryptedNotes: ''
+                };
             try {
-              const { id: _gid, isDefaultSample: _ds, ...rest } = g;
-              if (typeof rest.photoUrl === 'string' && rest.photoUrl.startsWith('blob:')) rest.photoUrl = '';
-              if (typeof rest.customSoundUrl === 'string' && rest.customSoundUrl.startsWith('blob:')) rest.customSoundUrl = '';
-              await api.createAlarm(rest);
-              importedCount += 1;
-            } catch (err) {
-              console.warn('Guest alarm import failed for item, keeping locally:', err);
-              remaining.push(g);
+              await api.createAlarm(payload);
+            } catch (createErr) {
+              if (createErr?.code === 'FREE_PLAN_ALARM_LIMIT' && payload.active !== false) {
+                await api.createAlarm({ ...payload, active: false });
+              } else {
+                throw createErr;
+              }
             }
+            importedCount += 1;
+          } catch (err) {
+            console.warn('Guest alarm import failed for item, keeping locally:', err);
+            remaining.push(g);
           }
-          if (remaining.length === 0) {
-            clearGuestAlarms();
-          } else {
-            saveGuestAlarms(remaining);
-          }
-          await loadAlarms();
-          if (importedCount > 0) {
-            showMilestoneToast(`✅ Imported ${importedCount} local alarm${importedCount > 1 ? 's' : ''} into your account.`);
-          }
-          importingGuestRef.current = false;
-        })();
-      } else {
-        loadAlarms();
-      }
+        }
+        if (remaining.length === 0) {
+          clearGuestAlarms();
+        } else {
+          saveGuestAlarms(remaining);
+        }
+        await loadAlarms();
+        if (importedCount > 0) {
+          showMilestoneToast(`✅ Imported ${importedCount} local alarm${importedCount > 1 ? 's' : ''} into your account.`);
+        }
+        importingGuestRef.current = false;
+      })();
     } else {
-      setAlarms([{
-        id: 'preview-alarm',
-        time: '06:30',
-        label: 'Sample Wake-Up Alarm',
-        days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
-        active: false,
-        soundName: 'Gentle Chimes',
-        timezone: 'Local',
-        lovedOneName: 'Your Loved One',
-        customMessage: 'Rise and shine! Today is yours.'
-      }]);
+      loadAlarms();
     }
   }, [user?.id, user?.isPro, user?.subscriptionStatus, user?.proPlan, user?.proExpiresAt, user?.trialEndsAt]);
 
@@ -379,13 +382,17 @@ export const AlarmProvider = ({ children }) => {
     });
 
     // 1. Play the actual alarm sound (HTML5 single audio player + WebAudio synth fallback)
-    audioEngine.playAlarmSound(alarm.soundId || 'gentle_chimes', api.resolveAssetUrl(alarm.customSoundUrl));
+    const isPremium = hasPremiumAccess(user);
+    audioEngine.playAlarmSound(
+      isPremium ? (alarm.soundId || FREE_STANDARD_SOUND_ID) : FREE_STANDARD_SOUND_ID,
+      isPremium ? api.resolveAssetUrl(alarm.customSoundUrl) : ''
+    );
 
     // 2. Ring/vibrate & show system notification on phone
     notificationService.showAlarmNotification(alarm);
 
-    // 3. Play dynamic voice greeting if enabled
-    if (alarm.speechGreeting !== false) {
+    // 3. Play dynamic voice greeting if enabled (Pro / active trial only)
+    if (isPremium && alarm.speechGreeting !== false) {
       setTimeout(() => {
         const timeGreeting = speechService.getTimeBasedGreeting();
         let msg = alarm.customMessage || `${timeGreeting}! You are capable of amazing things.`;
@@ -460,10 +467,13 @@ export const AlarmProvider = ({ children }) => {
       }
     }
 
+    const isPremium = hasPremiumAccess(user);
     showMilestoneToast(
       isGuestAlarm
-        ? '✨ Alarm dismissed! Sign in anytime to track daily streaks & sync alerts.'
-        : '✨ Rise & Conquer! Daily streak updated and loved one notified.'
+        ? '✨ Alarm dismissed! Sign in anytime to sync alarms across devices.'
+        : (isPremium
+          ? '✨ Rise & Conquer! Daily streak updated and loved one notified.'
+          : '✨ Alarm dismissed!')
     );
   };
 

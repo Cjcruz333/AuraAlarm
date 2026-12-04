@@ -31,7 +31,7 @@ app.set('trust proxy', 1);
 const corsOptions = {
   origin: '*',
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Origin', 'X-Requested-With'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Origin', 'X-Requested-With', 'X-Device-Id'],
   exposedHeaders: ['Authorization']
 };
 app.use(cors(corsOptions));
@@ -55,8 +55,8 @@ app.get(['/api/download/app', '/download/app', '/download/auraalarm.apk', '/aura
 
 // API Routes
 app.use('/api/auth', authRoutes);
-app.use('/api/alarms', subscriberMiddleware, alarmRoutes);
-app.use('/api/sleep', subscriberMiddleware, sleepRoutes);
+app.use('/api/alarms', alarmRoutes);
+app.use('/api/sleep', sleepRoutes);
 app.use('/api/location', subscriberMiddleware, locationRoutes);
 app.use('/api/calendar', subscriberMiddleware, calendarRoutes);
 app.use('/api/loved-ones', subscriberMiddleware, lovedOneRoutes);

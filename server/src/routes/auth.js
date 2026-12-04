@@ -1,3 +1,4 @@
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -8,7 +9,16 @@ import path from 'path';
 import fs from 'fs';
 import rateLimit from 'express-rate-limit';
 import { db, UPLOADS_DIR } from '../db.js';
-import { JWT_SECRET, authMiddleware, isAdminUser, subscriberMiddleware } from '../middleware/auth.js';
+import {
+  JWT_SECRET,
+  authMiddleware,
+  canonicalizeEmail,
+  hashDeviceId,
+  isAdminUser,
+  normalizeEmail,
+  optionalAuthMiddleware,
+  subscriberMiddleware
+} from '../middleware/auth.js';
 import { createUniqueReferralCode, syncReferralRewards } from '../services/referrals.js';
 import {
   consumePasswordResetToken,
@@ -34,21 +44,71 @@ const toSafeUser = user => {
   delete userSafe.passwordHash;
   delete userSafe.passwordResetTokenHash;
   delete userSafe.passwordResetExpiresAt;
+  delete userSafe.emailVerificationTokenHash;
+  delete userSafe.emailVerificationCodeHash;
+  delete userSafe.emailVerificationExpiresAt;
+  delete userSafe.trialDeviceHash;
+  delete userSafe.canonicalEmail;
   delete userSafe.authVersion;
   return { ...userSafe, isAdmin: isAdminUser(user) };
 };
 
-// Grant a one-time 7-day free trial to existing non-paid users who don't have one yet
+const sha256Hex = (value) => createHash('sha256').update(String(value)).digest('hex');
+
+const createEmailVerificationChallenge = () => {
+  const token = randomBytes(32).toString('hex');
+  const code = String(randomInt(100000, 1000000));
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  return {
+    token,
+    code,
+    tokenHash: sha256Hex(token),
+    codeHash: sha256Hex(code),
+    expiresAt
+  };
+};
+
+// Grant a one-time 7-day free trial ONLY to legacy pre-feature accounts that have never had a trial
 const ensureInitialTrial = async (user) => {
-  if (!user || user.username === 'demo' || user.isPro || user.trialStartedAt || user.trialEndsAt) {
+  if (
+    !user ||
+    user.username === 'demo' ||
+    user.isPro ||
+    user.trialStartedAt ||
+    user.trialEndsAt ||
+    user.emailVerified === false ||
+    user.trialEligible === false
+  ) {
     return user;
   }
+
+  const canonical = canonicalizeEmail(user.email);
+  const alreadyConsumed = (db.data.trialConsumedEmails || []).includes(canonical);
+  if (alreadyConsumed) {
+    return db.update('users', u => u.id === user.id, { trialEligible: false });
+  }
+
   const now = new Date();
   const trialEndsAt = new Date(now);
   trialEndsAt.setDate(trialEndsAt.getDate() + 7);
-  return db.update('users', u => u.id === user.id, {
-    trialStartedAt: now.toISOString(),
-    trialEndsAt: trialEndsAt.toISOString()
+  return db.mutate(data => {
+    const consumed = new Set(data.trialConsumedEmails || []);
+    if (canonical) consumed.add(canonical);
+    data.trialConsumedEmails = Array.from(consumed);
+    let updated = null;
+    data.users = (data.users || []).map(u => {
+      if (u.id === user.id) {
+        updated = {
+          ...u,
+          trialStartedAt: now.toISOString(),
+          trialEndsAt: trialEndsAt.toISOString(),
+          updatedAt: now.toISOString()
+        };
+        return updated;
+      }
+      return u;
+    });
+    return updated;
   });
 };
 
@@ -145,15 +205,48 @@ if (process.env.NODE_ENV !== 'production' && !process.env.DATABASE_URL) {
   initializeDemoUser();
 }
 
+const sendVerificationEmail = async (user, verification) => {
+  const mailer = getPasswordResetMailer();
+  if (!mailer || !user?.email) {
+    return false;
+  }
+  try {
+    const appOrigin = process.env.PUBLIC_APP_URL || 'https://auraalarm.com';
+    const verifyUrl = new URL('/', appOrigin);
+    verifyUrl.hash = `verify-email?token=${verification.token}`;
+    const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+    await mailer.sendMail({
+      from,
+      to: user.email,
+      subject: 'Verify your email to start your 7-day AuraAlarm Pro trial',
+      text: `Welcome to AuraAlarm!\n\nYour verification code is: ${verification.code}\n\nOr click this link within 24 hours to verify your email and unlock your 7-day Pro trial:\n${verifyUrl.href}\n\nYou can already use AuraAlarm on the Free Plan while verifying.`,
+      html: `<p>Welcome to <strong>AuraAlarm</strong>!</p><p>Your verification code is: <strong style="font-size:18px;letter-spacing:2px;">${verification.code}</strong></p><p>Or <a href="${verifyUrl.href}">verify your email address</a> within 24 hours to start your 7-day Pro trial.</p><p>You can already use AuraAlarm on the Free Plan while verifying.</p>`
+    });
+    return true;
+  } catch (err) {
+    console.warn('Email verification delivery failed (account created on Free Plan):', err.message);
+    return false;
+  }
+};
+
 // POST /register
 router.post('/register', async (req, res) => {
   try {
-    const { username, email, password, name, lovedOne, referralCode } = req.body;
+    const { username, email, password, name, lovedOne, referralCode, deviceId } = req.body;
     if (!username || !email || !password) {
       return res.status(400).json({ error: 'Username, email and password are required' });
     }
 
-    const existingUser = db.findOne('users', u => u.email === email || u.username === username);
+    const trimmedUsername = String(username).trim();
+    const normalizedUsername = trimmedUsername.toLowerCase();
+    const normalizedEmail = normalizeEmail(email);
+    const canonicalEmail = canonicalizeEmail(email);
+    const deviceHash = hashDeviceId(deviceId || req.headers['x-device-id']);
+
+    const existingUser = db.findOne(
+      'users',
+      u => normalizeEmail(u.email) === normalizedEmail || String(u.username || '').trim().toLowerCase() === normalizedUsername
+    );
     if (existingUser) {
       return res.status(409).json({ error: 'Username or email already exists' });
     }
@@ -170,15 +263,46 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ error: 'Referral code not found. Check the invite link and try again.' });
     }
 
+    const emailAlreadyUsed = (db.data.trialConsumedEmails || []).includes(canonicalEmail) || Boolean(
+      db.findOne('users', u => canonicalizeEmail(u.email) === canonicalEmail && (u.trialStartedAt || u.trialEndsAt))
+    );
+    const deviceAlreadyUsed = Boolean(
+      deviceHash && (
+        (db.data.trialDeviceHashes || []).includes(deviceHash) ||
+        db.findOne('users', u => u.trialDeviceHash === deviceHash && (u.trialStartedAt || u.trialEndsAt))
+      )
+    );
+    const trialEligible = !emailAlreadyUsed && !deviceAlreadyUsed;
+    const requireVerificationForTrial = process.env.REQUIRE_EMAIL_VERIFICATION_FOR_TRIAL !== 'false';
+
     const now = new Date();
-    const trialEndsAt = new Date(now);
-    trialEndsAt.setDate(trialEndsAt.getDate() + 7);
+    let trialStartedAt = null;
+    let trialEndsAt = null;
+    let emailVerified = false;
+    let verification = null;
+
+    if (trialEligible && !requireVerificationForTrial) {
+      const end = new Date(now);
+      end.setDate(end.getDate() + 7);
+      trialStartedAt = now.toISOString();
+      trialEndsAt = end.toISOString();
+      emailVerified = true;
+    } else if (trialEligible) {
+      verification = createEmailVerificationChallenge();
+    }
 
     const newUser = {
       id: uuidv4(),
-      username,
-      name: name || username,
-      email,
+      username: trimmedUsername,
+      name: name || trimmedUsername,
+      email: normalizedEmail,
+      canonicalEmail,
+      trialDeviceHash: deviceHash,
+      emailVerified,
+      trialEligible,
+      emailVerificationTokenHash: verification ? verification.tokenHash : null,
+      emailVerificationCodeHash: verification ? verification.codeHash : null,
+      emailVerificationExpiresAt: verification ? verification.expiresAt : null,
       passwordHash,
       biometricEnabled: false,
       biometricCredentials: [],
@@ -196,21 +320,181 @@ router.post('/register', async (req, res) => {
       bestStreak: 1,
       totalWakes: 1,
       createdAt: now.toISOString(),
-      trialStartedAt: now.toISOString(),
-      trialEndsAt: trialEndsAt.toISOString(),
+      trialStartedAt,
+      trialEndsAt,
       referralCode: createUniqueReferralCode(),
       referredBy: referrer?.id || null,
       referredAt: referrer ? new Date().toISOString() : null
     };
 
-    await db.insert('users', newUser);
+    await db.mutate(data => {
+      if (!data.users) data.users = [];
+      data.users.push(newUser);
+      if (trialStartedAt) {
+        const consumed = new Set(data.trialConsumedEmails || []);
+        if (canonicalEmail) consumed.add(canonicalEmail);
+        data.trialConsumedEmails = Array.from(consumed);
+        if (deviceHash) {
+          const devices = new Set(data.trialDeviceHashes || []);
+          devices.add(deviceHash);
+          data.trialDeviceHashes = Array.from(devices);
+        }
+      }
+    });
+
     if (referrer) await syncReferralRewards(referrer.id);
+
+    let verificationSent = false;
+    if (verification) {
+      verificationSent = await sendVerificationEmail(newUser, verification);
+    }
+
     const token = signToken(newUser);
 
-    res.status(201).json({ token, user: toSafeUser(newUser) });
+    res.status(201).json({
+      token,
+      user: toSafeUser(newUser),
+      verificationRequired: Boolean(verification),
+      verificationSent,
+      trialEligible,
+      trialMessage: !trialEligible
+        ? 'A free trial has already been used for this email or device. Your account is active on the Free Plan.'
+        : (verification
+          ? 'Verify your email to start your 7-day Pro trial. Your Free Plan alarms are ready right away.'
+          : undefined)
+    });
   } catch (err) {
     console.error('Register error:', err);
     res.status(500).json({ error: 'Failed to register account' });
+  }
+});
+
+// POST /verify-email
+router.post('/verify-email', optionalAuthMiddleware, async (req, res) => {
+  try {
+    const { token, code, deviceId } = req.body || {};
+    const tokenHash = typeof token === 'string' && /^[a-f0-9]{64}$/i.test(token.trim())
+      ? sha256Hex(token.trim())
+      : null;
+    const codeHash = typeof code === 'string' && /^\d{6}$/.test(code.trim())
+      ? sha256Hex(code.trim())
+      : null;
+
+    if (!tokenHash && !(codeHash && req.user?.id)) {
+      return res.status(400).json({ error: 'A valid verification link token or 6-digit code is required.' });
+    }
+
+    const user = tokenHash
+      ? db.findOne('users', u => u.emailVerificationTokenHash === tokenHash)
+      : db.findOne('users', u => u.id === req.user.id && u.emailVerificationCodeHash === codeHash);
+
+    if (!user) {
+      return res.status(400).json({ error: 'Invalid or expired verification code or link.' });
+    }
+
+    const expiresAt = Date.parse(user.emailVerificationExpiresAt || '');
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+      return res.status(400).json({ error: 'This verification link or code has expired. Request a new one.' });
+    }
+
+    const canonicalEmail = user.canonicalEmail || canonicalizeEmail(user.email);
+    const deviceHash = hashDeviceId(deviceId || req.headers['x-device-id']) || user.trialDeviceHash || null;
+
+    const result = await db.mutate(data => {
+      const target = (data.users || []).find(u => u.id === user.id);
+      if (!target) return null;
+
+      const consumedEmails = new Set(data.trialConsumedEmails || []);
+      const consumedDevices = new Set(data.trialDeviceHashes || []);
+      const alreadyUsedElsewhere =
+        consumedEmails.has(canonicalEmail) ||
+        (deviceHash ? consumedDevices.has(deviceHash) : false);
+
+      let trialStarted = false;
+      let trialStartedAt = target.trialStartedAt || null;
+      let trialEndsAt = target.trialEndsAt || null;
+      let trialEligible = target.trialEligible !== false;
+
+      if (!trialStartedAt && !trialEndsAt && trialEligible && !alreadyUsedElsewhere) {
+        const now = new Date();
+        const end = new Date(now);
+        end.setDate(end.getDate() + 7);
+        trialStartedAt = now.toISOString();
+        trialEndsAt = end.toISOString();
+        trialStarted = true;
+        if (canonicalEmail) consumedEmails.add(canonicalEmail);
+        if (deviceHash) consumedDevices.add(deviceHash);
+        data.trialConsumedEmails = Array.from(consumedEmails);
+        data.trialDeviceHashes = Array.from(consumedDevices);
+      } else if (!trialStartedAt && alreadyUsedElsewhere) {
+        trialEligible = false;
+      }
+
+      const updated = {
+        ...target,
+        emailVerified: true,
+        trialEligible,
+        trialStartedAt,
+        trialEndsAt,
+        emailVerificationTokenHash: null,
+        emailVerificationCodeHash: null,
+        emailVerificationExpiresAt: null,
+        updatedAt: new Date().toISOString()
+      };
+
+      data.users = data.users.map(u => (u.id === target.id ? updated : u));
+      return { updated, trialStarted };
+    });
+
+    if (!result) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    res.json({
+      user: toSafeUser(result.updated),
+      trialStarted: result.trialStarted,
+      message: result.trialStarted
+        ? 'Email verified! Your 7-day Aura Pro trial is now active.'
+        : 'Email verified. Your account is on the Free Plan (a free trial was already used on this email or device).'
+    });
+  } catch (err) {
+    console.error('Verify email error:', err);
+    res.status(500).json({ error: 'Failed to verify email' });
+  }
+});
+
+// POST /resend-verification
+router.post('/resend-verification', authMiddleware, passwordResetRequestLimiter, async (req, res) => {
+  try {
+    const user = db.findOne('users', u => u.id === req.user.id);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    if (user.emailVerified) {
+      return res.json({ verificationSent: false, message: 'Your email is already verified.' });
+    }
+    if (user.trialEligible === false) {
+      return res.status(400).json({
+        error: 'A free trial has already been used for this email or device. You can continue on the Free Plan or upgrade anytime.'
+      });
+    }
+
+    const verification = createEmailVerificationChallenge();
+    const updatedUser = await db.update('users', u => u.id === user.id, {
+      emailVerificationTokenHash: verification.tokenHash,
+      emailVerificationCodeHash: verification.codeHash,
+      emailVerificationExpiresAt: verification.expiresAt
+    });
+
+    const verificationSent = await sendVerificationEmail(updatedUser, verification);
+    res.json({
+      verificationSent,
+      message: verificationSent
+        ? 'Verification email sent. Check your inbox for your 6-digit code or verification link.'
+        : 'Email service is not configured on this server yet.'
+    });
+  } catch (err) {
+    console.error('Resend verification error:', err);
+    res.status(500).json({ error: 'Failed to resend verification email' });
   }
 });
 
@@ -222,7 +506,11 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Login identifier and password are required' });
     }
 
-    const user = db.findOne('users', u => u.username === login || u.email === login);
+    const normalizedLogin = String(login).trim().toLowerCase();
+    const user = db.findOne(
+      'users',
+      u => String(u.username || '').trim().toLowerCase() === normalizedLogin || normalizeEmail(u.email) === normalizedLogin
+    );
     if (!user) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }

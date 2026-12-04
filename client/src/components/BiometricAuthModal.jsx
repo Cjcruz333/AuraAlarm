@@ -7,8 +7,18 @@ import { BottomSheet } from './BottomSheet.jsx';
 import { useAppMode } from '../utils/appMode.js';
 import { getImportableGuestAlarms } from '../utils/guestStorage.js';
 
-export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', resetToken = '', onResetComplete, canClose = true, promptMessage = '' }) => {
-  const { user, login, register, logout } = useAuth();
+export const BiometricAuthModal = ({
+  isOpen,
+  onClose,
+  initialTab = 'login',
+  resetToken = '',
+  verifyEmailToken = '',
+  onVerifyComplete,
+  onResetComplete,
+  canClose = true,
+  promptMessage = ''
+}) => {
+  const { user, login, register, verifyEmail, resendVerification, logout } = useAuth();
   const isAppMode = useAppMode();
   const pendingGuestCount = !user ? getImportableGuestAlarms().length : 0;
   const [tab, setTab] = useState(initialTab);
@@ -21,19 +31,48 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [passwordResetMessage, setPasswordResetMessage] = useState('');
   const [passwordResetError, setPasswordResetError] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [verifyMessage, setVerifyMessage] = useState('');
+  const [verifyError, setVerifyError] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       if (resetToken) {
         setTab('reset');
+      } else if (verifyEmailToken) {
+        setTab('verify');
       } else if (user) {
-        setTab('account');
+        setTab(initialTab === 'verify' ? 'verify' : 'account');
       } else {
         setTab(initialTab === 'account' || initialTab === 'biometric' ? 'login' : initialTab);
       }
     }
-  }, [initialTab, isOpen, resetToken, user]);
+  }, [initialTab, isOpen, resetToken, verifyEmailToken, user]);
+
+  useEffect(() => {
+    if (!isOpen || !verifyEmailToken) return;
+    let cancelled = false;
+    setIsProcessing(true);
+    setVerifyMessage('');
+    setVerifyError(false);
+    verifyEmail({ token: verifyEmailToken })
+      .then((res) => {
+        if (cancelled) return;
+        setVerifyMessage(res.message || 'Email verified!');
+        if (res.trialStarted) trackTrialStarted();
+        onVerifyComplete?.();
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setVerifyError(true);
+        setVerifyMessage(err.message || 'Invalid or expired verification link.');
+      })
+      .finally(() => {
+        if (!cancelled) setIsProcessing(false);
+      });
+    return () => { cancelled = true; };
+  }, [isOpen, verifyEmailToken]);
 
   if (!isOpen) return null;
 
@@ -58,12 +97,55 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
     }
     setIsProcessing(true);
     try {
-      await register({ username, email, password, referralCode });
+      const res = await register({ username, email, password, referralCode });
       trackSignUp();
-      trackTrialStarted();
+      if (res?.user?.trialStartedAt) {
+        trackTrialStarted();
+      }
+      if (res?.verificationRequired) {
+        setVerifyMessage(res.trialMessage || 'Enter the 6-digit code sent to your email to start your 7-day Pro trial.');
+        setVerifyError(false);
+        setTab('verify');
+        return;
+      }
       onClose();
     } catch (err) {
       alert(err.message || 'Registration failed');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleVerifyCode = async (e) => {
+    e.preventDefault();
+    setIsProcessing(true);
+    setVerifyMessage('');
+    setVerifyError(false);
+    try {
+      const res = await verifyEmail({ code: verificationCode.trim() });
+      if (res?.trialStarted) {
+        trackTrialStarted();
+      }
+      setVerifyMessage(res?.message || 'Email verified!');
+      setVerificationCode('');
+    } catch (err) {
+      setVerifyError(true);
+      setVerifyMessage(err.message || 'Could not verify code.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setIsProcessing(true);
+    setVerifyMessage('');
+    setVerifyError(false);
+    try {
+      const res = await resendVerification();
+      setVerifyMessage(res?.message || 'Verification email sent.');
+    } catch (err) {
+      setVerifyError(true);
+      setVerifyMessage(err.message || 'Could not resend verification email.');
     } finally {
       setIsProcessing(false);
     }
@@ -141,11 +223,13 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
                 ? 'Forgot Password'
                 : tab === 'reset'
                   ? 'Choose a New Password'
-                  : tab === 'login'
-                    ? 'Sign In to AuraAlarm'
-                    : tab === 'register'
-                      ? 'Create Your Account'
-                      : 'Account Profile'}
+                  : tab === 'verify'
+                    ? 'Verify Your Email'
+                    : tab === 'login'
+                      ? 'Sign In to AuraAlarm'
+                      : tab === 'register'
+                        ? 'Create Your Account'
+                        : 'Account Profile'}
             </h3>
           </div>
           {canClose && (
@@ -177,7 +261,7 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
         )}
 
         {/* Tab Switcher for non-logged-in users */}
-        {!user && !['forgot', 'reset'].includes(tab) && (
+        {!user && !['forgot', 'reset', 'verify'].includes(tab) && (
           <div className="flex rounded-xl bg-slate-900 p-1 mb-6 border border-slate-800">
             <button
               onClick={() => setTab('login')}
@@ -228,6 +312,15 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
             </div>
 
             <div className="w-full space-y-3 pt-2 border-t border-slate-800">
+              {user.emailVerified === false && user.trialEligible !== false && !user.trialStartedAt && !user.isPro && (
+                <button
+                  type="button"
+                  onClick={() => setTab('verify')}
+                  className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-colors"
+                >
+                  Verify Email to Start 7-Day Trial
+                </button>
+              )}
               <button
                 onClick={() => {
                   logout();
@@ -238,6 +331,57 @@ export const BiometricAuthModal = ({ isOpen, onClose, initialTab = 'login', rese
                 Log Out
               </button>
             </div>
+          </div>
+        )}
+
+        {/* TAB: VERIFY EMAIL FOR 7-DAY TRIAL */}
+        {tab === 'verify' && (
+          <div className="space-y-4">
+            {verifyMessage && (
+              <p role="status" className={`text-xs rounded-xl px-3 py-2 ${verifyError ? 'text-rose-300 bg-rose-500/10' : 'text-emerald-300 bg-emerald-500/10'}`}>
+                {verifyMessage}
+              </p>
+            )}
+            {user && !user.emailVerified && (
+              <form onSubmit={handleVerifyCode} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-400 mb-1">6-Digit Verification Code</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    required
+                    value={verificationCode}
+                    onChange={(e) => setVerificationCode(e.target.value)}
+                    placeholder="123456"
+                    className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white tracking-widest font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isProcessing}
+                  className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold disabled:opacity-60"
+                >
+                  {isProcessing ? 'Verifying...' : 'Verify Email & Start 7-Day Trial'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={handleResendVerification}
+                  className="w-full py-2 text-xs font-semibold text-indigo-300 hover:text-indigo-200"
+                >
+                  Resend verification email
+                </button>
+              </form>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700"
+            >
+              {user?.emailVerified ? 'Done' : 'Continue on Free Plan for now'}
+            </button>
           </div>
         )}
 

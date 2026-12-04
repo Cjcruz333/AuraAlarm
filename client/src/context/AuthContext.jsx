@@ -42,6 +42,18 @@ export const AuthProvider = ({ children }) => {
     return res;
   };
 
+  const verifyEmail = async (payload) => {
+    const res = await api.verifyEmail(payload);
+    if (res.user) {
+      setUser(res.user);
+    }
+    return res;
+  };
+
+  const resendVerification = async () => {
+    return await api.resendVerification();
+  };
+
   const loginBiometric = async () => {
     const cred = await biometricService.authenticateBiometric();
     const res = await api.biometricLogin(cred.credentialId);
@@ -76,6 +88,8 @@ export const AuthProvider = ({ children }) => {
         isBiometricSupported,
         login,
         register,
+        verifyEmail,
+        resendVerification,
         loginBiometric,
         enrollBiometrics,
         updateLovedOne,

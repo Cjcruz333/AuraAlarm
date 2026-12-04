@@ -3,9 +3,51 @@ import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import path from 'path';
 import { db, UPLOADS_DIR } from '../db.js';
-import { authMiddleware } from '../middleware/auth.js';
+import {
+  FREE_MAX_ACTIVE_ALARMS,
+  FREE_STANDARD_SOUND_ID,
+  FREE_STANDARD_SOUND_NAME,
+  authMiddleware,
+  isSubscriptionActive,
+  subscriberMiddleware
+} from '../middleware/auth.js';
 
 const router = express.Router();
+
+const getUserPlanContext = (userId) => {
+  const user = db.findOne('users', u => u.id === userId);
+  return {
+    user,
+    isPremium: isSubscriptionActive(user)
+  };
+};
+
+const hasPremiumAlarmFields = (body = {}, existing = null) => {
+  const checkChangedString = (field) => {
+    if (body[field] === undefined) return false;
+    const val = typeof body[field] === 'string' ? body[field].trim() : '';
+    if (!val) return false;
+    if (!existing) return true;
+    return val !== String(existing[field] || '').trim();
+  };
+
+  if (body.soundId !== undefined) {
+    const requestedSound = String(body.soundId || '').trim();
+    if (requestedSound && requestedSound !== FREE_STANDARD_SOUND_ID) {
+      if (!existing || requestedSound !== existing.soundId) {
+        return true;
+      }
+    }
+  }
+
+  return (
+    checkChangedString('customSoundUrl') ||
+    checkChangedString('photoUrl') ||
+    checkChangedString('lovedOneName') ||
+    checkChangedString('customMessage') ||
+    checkChangedString('e2eeEncryptedNotes')
+  );
+};
 
 // Audio upload storage
 const audioStorage = multer.diskStorage({
@@ -78,10 +120,34 @@ if (process.env.NODE_ENV !== 'production' && !process.env.DATABASE_URL) {
 }
 
 // GET /alarms
-router.get('/', authMiddleware, (req, res) => {
+router.get('/', authMiddleware, async (req, res) => {
   try {
-    const alarms = db.find('alarms', a => a.userId === req.user.id);
-    res.json({ alarms });
+    const { isPremium } = getUserPlanContext(req.user.id);
+    let alarms = db.find('alarms', a => a.userId === req.user.id);
+    let downgradedActiveCount = 0;
+
+    if (!isPremium) {
+      const activeIds = alarms.filter(a => a.active !== false).map(a => a.id);
+      if (activeIds.length > FREE_MAX_ACTIVE_ALARMS) {
+        const idsToPause = new Set(activeIds.slice(FREE_MAX_ACTIVE_ALARMS));
+        downgradedActiveCount = idsToPause.size;
+        await db.mutate(data => {
+          data.alarms = (data.alarms || []).map(a =>
+            a.userId === req.user.id && idsToPause.has(a.id)
+              ? { ...a, active: false, updatedAt: new Date().toISOString() }
+              : a
+          );
+        });
+        alarms = db.find('alarms', a => a.userId === req.user.id);
+      }
+    }
+
+    res.json({
+      alarms,
+      freePlan: !isPremium,
+      maxActiveAlarms: isPremium ? null : FREE_MAX_ACTIVE_ALARMS,
+      downgradedActiveCount
+    });
   } catch (err) {
     console.error('Fetch alarms error:', err);
     res.status(500).json({ error: 'Failed to retrieve alarms' });
@@ -91,16 +157,18 @@ router.get('/', authMiddleware, (req, res) => {
 // POST /alarms
 router.post('/', authMiddleware, async (req, res) => {
   try {
+    const { isPremium } = getUserPlanContext(req.user.id);
     const {
       label,
       time,
       days = [],
       active = true,
-      soundId = 'gentle_chimes',
-      soundName = 'Gentle Dawn Chimes',
+      soundId = FREE_STANDARD_SOUND_ID,
+      soundName = FREE_STANDARD_SOUND_NAME,
       customSoundUrl = '',
       photoUrl = '',
       lovedOneName = '',
+      customMessage = '',
       greetingEnabled = true,
       speechGreeting = true,
       e2eeEncryptedNotes = ''
@@ -110,6 +178,26 @@ router.post('/', authMiddleware, async (req, res) => {
       return res.status(400).json({ error: 'Alarm time is required (HH:MM format)' });
     }
 
+    if (!isPremium) {
+      if (hasPremiumAlarmFields(req.body)) {
+        return res.status(403).json({
+          error: 'Upgrade to Aura Pro to use premium alarm sounds, loved-one greetings, or encrypted notes.',
+          code: 'SUBSCRIPTION_REQUIRED'
+        });
+      }
+
+      if (Boolean(active)) {
+        const activeCount = db.find('alarms', a => a.userId === req.user.id && a.active !== false).length;
+        if (activeCount >= FREE_MAX_ACTIVE_ALARMS) {
+          return res.status(403).json({
+            error: `Free plan allows up to ${FREE_MAX_ACTIVE_ALARMS} active alarms. Turn one off or upgrade to Aura Pro for unlimited alarms.`,
+            code: 'FREE_PLAN_ALARM_LIMIT',
+            maxActiveAlarms: FREE_MAX_ACTIVE_ALARMS
+          });
+        }
+      }
+    }
+
     const newAlarm = {
       id: uuidv4(),
       userId: req.user.id,
@@ -117,14 +205,15 @@ router.post('/', authMiddleware, async (req, res) => {
       time,
       days,
       active: Boolean(active),
-      soundId,
-      soundName,
-      customSoundUrl,
-      photoUrl,
-      lovedOneName,
-      greetingEnabled: Boolean(greetingEnabled),
-      speechGreeting: Boolean(speechGreeting),
-      e2eeEncryptedNotes,
+      soundId: isPremium ? soundId : FREE_STANDARD_SOUND_ID,
+      soundName: isPremium ? soundName : FREE_STANDARD_SOUND_NAME,
+      customSoundUrl: isPremium ? customSoundUrl : '',
+      photoUrl: isPremium ? photoUrl : '',
+      lovedOneName: isPremium ? lovedOneName : '',
+      customMessage: isPremium ? customMessage : '',
+      greetingEnabled: isPremium ? Boolean(greetingEnabled) : false,
+      speechGreeting: isPremium ? Boolean(speechGreeting) : false,
+      e2eeEncryptedNotes: isPremium ? e2eeEncryptedNotes : '',
       snoozeCount: 0,
       createdAt: new Date().toISOString()
     };
@@ -141,12 +230,47 @@ router.post('/', authMiddleware, async (req, res) => {
 router.put('/:id', authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
+    const { isPremium } = getUserPlanContext(req.user.id);
     const existing = db.findOne('alarms', a => a.id === id && a.userId === req.user.id);
     if (!existing) {
       return res.status(404).json({ error: 'Alarm not found' });
     }
 
-    const updated = await db.update('alarms', a => a.id === id, req.body);
+    let updatePayload = req.body;
+    if (!isPremium) {
+      if (hasPremiumAlarmFields(req.body, existing)) {
+        return res.status(403).json({
+          error: 'Upgrade to Aura Pro to use premium alarm sounds, loved-one greetings, or encrypted notes.',
+          code: 'SUBSCRIPTION_REQUIRED'
+        });
+      }
+
+      const wantsActive = req.body.active !== undefined ? Boolean(req.body.active) : existing.active;
+      if (wantsActive && !existing.active) {
+        const activeCount = db.find('alarms', a => a.userId === req.user.id && a.id !== id && a.active !== false).length;
+        if (activeCount >= FREE_MAX_ACTIVE_ALARMS) {
+          return res.status(403).json({
+            error: `Free plan allows up to ${FREE_MAX_ACTIVE_ALARMS} active alarms. Turn one off or upgrade to Aura Pro for unlimited alarms.`,
+            code: 'FREE_PLAN_ALARM_LIMIT',
+            maxActiveAlarms: FREE_MAX_ACTIVE_ALARMS
+          });
+        }
+      }
+
+      // Allow free-plan fields only, preserving any existing trial-saved premium data intact
+      updatePayload = {};
+      if (req.body.label !== undefined) updatePayload.label = req.body.label;
+      if (req.body.time !== undefined) updatePayload.time = req.body.time;
+      if (req.body.days !== undefined) updatePayload.days = req.body.days;
+      if (req.body.active !== undefined) updatePayload.active = Boolean(req.body.active);
+      if (req.body.snoozeCount !== undefined) updatePayload.snoozeCount = req.body.snoozeCount;
+      if (req.body.soundId === FREE_STANDARD_SOUND_ID) {
+        updatePayload.soundId = FREE_STANDARD_SOUND_ID;
+        updatePayload.soundName = FREE_STANDARD_SOUND_NAME;
+      }
+    }
+
+    const updated = await db.update('alarms', a => a.id === id, updatePayload);
     res.json({ alarm: updated });
   } catch (err) {
     console.error('Update alarm error:', err);
@@ -158,12 +282,25 @@ router.put('/:id', authMiddleware, async (req, res) => {
 router.patch('/:id/toggle', authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
+    const { isPremium } = getUserPlanContext(req.user.id);
     const existing = db.findOne('alarms', a => a.id === id && a.userId === req.user.id);
     if (!existing) {
       return res.status(404).json({ error: 'Alarm not found' });
     }
 
-    const updated = await db.update('alarms', a => a.id === id, { active: !existing.active });
+    const nextActive = !existing.active;
+    if (!isPremium && nextActive) {
+      const activeCount = db.find('alarms', a => a.userId === req.user.id && a.id !== id && a.active !== false).length;
+      if (activeCount >= FREE_MAX_ACTIVE_ALARMS) {
+        return res.status(403).json({
+          error: `Free plan allows up to ${FREE_MAX_ACTIVE_ALARMS} active alarms. Turn one off or upgrade to Aura Pro for unlimited alarms.`,
+          code: 'FREE_PLAN_ALARM_LIMIT',
+          maxActiveAlarms: FREE_MAX_ACTIVE_ALARMS
+        });
+      }
+    }
+
+    const updated = await db.update('alarms', a => a.id === id, { active: nextActive });
     res.json({ alarm: updated });
   } catch (err) {
     console.error('Toggle alarm error:', err);
@@ -186,13 +323,20 @@ router.delete('/:id', authMiddleware, async (req, res) => {
   }
 });
 
-// POST /alarms/:id/dismiss - Record awake event, update streak, notify loved one
+// POST /alarms/:id/dismiss - Record awake event, update streak, notify loved one (Pro/trial only)
 router.post('/:id/dismiss', authMiddleware, async (req, res) => {
   try {
-    const { id } = req.params;
     const { coordinates, locationName } = req.body || {};
 
-    const user = db.findOne('users', u => u.id === req.user.id);
+    const { user, isPremium } = getUserPlanContext(req.user.id);
+    if (!isPremium) {
+      return res.json({
+        message: 'Alarm dismissed.',
+        freePlan: true,
+        streak: user?.streak || 0
+      });
+    }
+
     if (user) {
       const today = new Date().toISOString().split('T')[0];
       const newStreak = (user.streak || 0) + 1;
@@ -234,7 +378,7 @@ router.post('/:id/dismiss', authMiddleware, async (req, res) => {
 });
 
 // POST /alarms/upload-sound - Upload custom audio for alarm tone
-router.post('/upload-sound', authMiddleware, uploadAudio.single('sound'), (req, res) => {
+router.post('/upload-sound', subscriberMiddleware, uploadAudio.single('sound'), (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No audio file uploaded' });

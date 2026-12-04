@@ -14,9 +14,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
+import { hasPremiumAccess } from '../utils/planAccess.js';
 
-export const LovedOnePeaceOfMind = ({ onRequestAuth }) => {
+export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiumProp, onOpenUpgrade }) => {
   const { user, updateLovedOne } = useAuth();
+  const hasPremium = hasPremiumProp !== undefined ? hasPremiumProp : hasPremiumAccess(user);
   const [name, setName] = useState('');
   const [relationship, setRelationship] = useState('Partner');
   const [photoUrl, setPhotoUrl] = useState('');
@@ -39,13 +41,13 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth }) => {
       setNotifyOnWake(user.lovedOne.notifyOnWake !== false);
       setShareLocation(user.lovedOne.shareLocation !== false);
     }
-    if (user) {
+    if (user && hasPremium) {
       loadPings();
     }
-  }, [user]);
+  }, [user, hasPremium]);
 
   const loadPings = async () => {
-    if (!user) return;
+    if (!user || !hasPremium) return;
     try {
       const res = await api.getLovedOnePings();
       setPings(res.pings || []);
@@ -112,7 +114,7 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth }) => {
     setTimeout(() => setCopiedLink(false), 3000);
   };
 
-  if (!user) {
+  if (!user || !hasPremium) {
     return (
       <div className="space-y-6 animate-fadeIn">
         <div className="app-card rounded-3xl glass-panel border border-slate-800 p-6 sm:p-8 text-center max-w-xl mx-auto">
@@ -121,14 +123,18 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth }) => {
           </div>
           <h2 className="text-xl font-bold text-white mb-2">Loved-One Greetings &amp; Sync</h2>
           <p className="text-sm text-slate-300 mb-6">
-            Sign in to sync loved-one greetings, wake photos, and peace-of-mind check-in alerts across your devices.
+            {!user
+              ? 'Sign in to sync loved-one greetings, wake photos, and peace-of-mind check-in alerts across your devices.'
+              : 'You are on the Free Plan. Upgrade to Aura Pro to unlock loved-one wake greetings, photos, and peace-of-mind check-ins.'}
           </p>
           <button
             type="button"
-            onClick={() => onRequestAuth?.('Sign in to sync loved-one greetings and check-ins across devices.', 'register')}
+            onClick={() => !user
+              ? onRequestAuth?.('Sign in to sync loved-one greetings and check-ins across devices.', 'register')
+              : onOpenUpgrade?.()}
             className="min-h-[48px] px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-600/25 transition-colors"
           >
-            Sign in / Create account
+            {!user ? 'Sign in / Create account' : 'Upgrade to Aura Pro'}
           </button>
         </div>
       </div>

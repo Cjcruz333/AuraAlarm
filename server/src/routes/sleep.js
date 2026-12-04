@@ -1,7 +1,11 @@
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db.js';
-import { authMiddleware } from '../middleware/auth.js';
+import {
+  FREE_STANDARD_SLEEP_SOUNDS,
+  authMiddleware,
+  isSubscriptionActive
+} from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -113,10 +117,19 @@ router.get('/history', authMiddleware, (req, res) => {
 router.post('/session', authMiddleware, async (req, res) => {
   try {
     const { soundId, soundTitle, durationMinutes, qualityRating, notes } = req.body;
+    const requestedSoundId = soundId || 'rain_window';
+    const user = db.findOne('users', u => u.id === req.user.id);
+    if (!FREE_STANDARD_SLEEP_SOUNDS.has(requestedSoundId) && !isSubscriptionActive(user)) {
+      return res.status(403).json({
+        error: 'Upgrade to Aura Pro to access VIP healing sleep sounds.',
+        code: 'SUBSCRIPTION_REQUIRED'
+      });
+    }
+
     const session = {
       id: uuidv4(),
       userId: req.user.id,
-      soundId: soundId || 'rain_window',
+      soundId: requestedSoundId,
       soundTitle: soundTitle || 'Rain on Skylight',
       durationMinutes: durationMinutes || 45,
       qualityRating: qualityRating || 5,

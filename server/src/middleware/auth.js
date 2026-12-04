@@ -1,6 +1,47 @@
 import jwt from 'jsonwebtoken';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { db } from '../db.js';
+
+export const FREE_MAX_ACTIVE_ALARMS = 3;
+export const FREE_STANDARD_SOUND_ID = 'gentle_chimes';
+export const FREE_STANDARD_SOUND_NAME = 'Gentle Dawn Chimes';
+export const FREE_STANDARD_SLEEP_SOUNDS = new Set([
+  'rain_window',
+  'ocean_tide',
+  'binaural_theta',
+  'deep_white_noise',
+  'campfire_ember',
+  'zen_bamboo'
+]);
+
+export const normalizeEmail = (email) => {
+  if (typeof email !== 'string') return '';
+  return email.trim().toLowerCase();
+};
+
+export const canonicalizeEmail = (email) => {
+  const normalized = normalizeEmail(email);
+  const atIdx = normalized.indexOf('@');
+  if (atIdx <= 0) return normalized;
+  let local = normalized.slice(0, atIdx);
+  let domain = normalized.slice(atIdx + 1);
+  if (domain === 'googlemail.com') domain = 'gmail.com';
+  const plusIdx = local.indexOf('+');
+  if (plusIdx > 0) {
+    local = local.slice(0, plusIdx);
+  }
+  if (domain === 'gmail.com') {
+    local = local.replace(/\./g, '');
+  }
+  return `${local}@${domain}`;
+};
+
+export const hashDeviceId = (deviceId) => {
+  if (typeof deviceId !== 'string') return null;
+  const trimmed = deviceId.trim();
+  if (trimmed.length < 8 || trimmed.length > 200) return null;
+  return createHash('sha256').update(trimmed).digest('hex');
+};
 
 const JWT_SECRET = process.env.JWT_SECRET || (
   process.env.NODE_ENV === 'production'

@@ -10,10 +10,16 @@ import { useAlarm } from '../context/AlarmContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { BottomSheet } from './BottomSheet.jsx';
 import { useAppMode } from '../utils/appMode.js';
+import {
+  FREE_STANDARD_SOUND_ID,
+  FREE_STANDARD_SOUND_NAME,
+  hasPremiumAccess
+} from '../utils/planAccess.js';
 
-export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
+export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave, isPremium: isPremiumProp, onOpenUpgrade }) => {
   const isAppMode = useAppMode();
   const { user } = useAuth();
+  const isPremium = isPremiumProp !== undefined ? isPremiumProp : hasPremiumAccess(user);
   const { clockFormat, defaultAlarmSound, formatTime } = useSettings();
   const { alarms, notificationPermission, requestNotificationPermission } = useAlarm();
   const [alarmId, setAlarmId] = useState(alarmToEdit?.id || null);
@@ -297,29 +303,40 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
     console.log('[AlarmEditModal] ⏰ Save Alarm submitted. Unlocking audio for time:', time, 'label:', label);
     audioEngine.unlockAudio();
 
-    // Client-side encrypt note if present
+    // Client-side encrypt note if present (Pro only)
     let encryptedNotes = '';
-    if (secretNote) {
+    if (isPremium && secretNote) {
       encryptedNotes = await cryptoService.encrypt(secretNote);
     }
 
-    const payload = {
-      ...(alarmId || alarmToEdit?.id ? { id: alarmId || alarmToEdit.id } : {}),
-      time,
-      timezone,
-      label,
-      days,
-      soundId,
-      soundName,
-      customSoundUrl,
-      photoUrl,
-      lovedOneName,
-      customMessage,
-      greetingEnabled,
-      speechGreeting,
-      e2eeEncryptedNotes: encryptedNotes,
-      active: true
-    };
+    const payload = isPremium
+      ? {
+          ...(alarmId || alarmToEdit?.id ? { id: alarmId || alarmToEdit.id } : {}),
+          time,
+          timezone,
+          label,
+          days,
+          soundId,
+          soundName,
+          customSoundUrl,
+          photoUrl,
+          lovedOneName,
+          customMessage,
+          greetingEnabled,
+          speechGreeting,
+          e2eeEncryptedNotes: encryptedNotes,
+          active: true
+        }
+      : {
+          ...(alarmId || alarmToEdit?.id ? { id: alarmId || alarmToEdit.id } : {}),
+          time,
+          timezone,
+          label,
+          days,
+          soundId: FREE_STANDARD_SOUND_ID,
+          soundName: FREE_STANDARD_SOUND_NAME,
+          active: true
+        };
 
     if (notificationPermission === 'default') {
       await requestNotificationPermission();
@@ -697,21 +714,37 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
                   <Volume2 className="w-4 h-4 text-indigo-400" />
                   <span>Alarm Sound & Personal Media</span>
                 </label>
-                <label className="cursor-pointer text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{uploadingAudio ? 'Uploading...' : 'Sync Audio File'}</span>
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    onChange={handleAudioUpload}
-                    className="hidden"
-                  />
-                </label>
+                {isPremium ? (
+                  <label className="cursor-pointer text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadingAudio ? 'Uploading...' : 'Sync Audio File'}</span>
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      onChange={handleAudioUpload}
+                      className="hidden"
+                    />
+                  </label>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => { onClose(); onOpenUpgrade?.(); }}
+                    className="text-xs text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Custom Audio (PRO)</span>
+                  </button>
+                )}
               </div>
 
               <select
-                value={soundId}
+                value={isPremium ? soundId : FREE_STANDARD_SOUND_ID}
                 onChange={(e) => {
+                  if (!isPremium && e.target.value !== FREE_STANDARD_SOUND_ID) {
+                    onClose();
+                    onOpenUpgrade?.();
+                    return;
+                  }
                   const s = builtInSounds.find(b => b.id === e.target.value);
                   setSoundId(e.target.value);
                   if (s) setSoundName(s.name);
@@ -719,13 +752,19 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
                 className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 {builtInSounds.map(b => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
+                  <option
+                    key={b.id}
+                    value={b.id}
+                    disabled={!isPremium && b.id !== FREE_STANDARD_SOUND_ID}
+                  >
+                    {!isPremium && b.id !== FREE_STANDARD_SOUND_ID ? `🔒 ${b.name} (PRO)` : b.name}
+                  </option>
                 ))}
-                {customSoundUrl && (
+                {isPremium && customSoundUrl && (
                   <option value="custom_uploaded">🎵 Custom Synced: {soundName}</option>
                 )}
               </select>
-              {customSoundUrl && (
+              {isPremium && customSoundUrl && (
                 <p className="mt-2 text-xs text-emerald-400 flex items-center gap-1">
                   <Check className="w-3.5 h-3.5" />
                   Personal media track synced: {soundName}
@@ -733,6 +772,27 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
               )}
             </div>
 
+            {!isPremium ? (
+              <div className="p-4 rounded-2xl bg-indigo-950/35 border border-indigo-500/30 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span>Loved-One Greetings, Photos &amp; Encrypted Notes</span>
+                  </p>
+                  <p className="text-[11px] text-slate-300 mt-1">
+                    Upgrade to Aura Pro to unlock custom alarm photos, spoken morning greetings, extra chime tones, and AES-256 vault notes.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { onClose(); onOpenUpgrade?.(); }}
+                  className="shrink-0 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold"
+                >
+                  Upgrade PRO
+                </button>
+              </div>
+            ) : (
+              <>
             {/* Photo Customization Section */}
             <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800">
               <div className="flex items-center justify-between mb-3">
@@ -833,6 +893,8 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave }) => {
                 className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
+              </>
+            )}
 
           </div>
 

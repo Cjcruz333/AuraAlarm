@@ -1,3 +1,9 @@
+import {
+  FREE_MAX_ACTIVE_ALARMS,
+  FREE_STANDARD_SOUND_ID,
+  FREE_STANDARD_SOUND_NAME
+} from './planAccess.js';
+
 const GUEST_ALARMS_KEY = 'aura_guest_alarms';
 const GUEST_INIT_KEY = 'aura_guest_initialized';
 
@@ -7,13 +13,13 @@ const DEFAULT_GUEST_ALARM = {
   label: 'Morning Wake-Up',
   days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
   active: false,
-  soundId: 'gentle_chimes',
-  soundName: 'Gentle Dawn Chimes (Soothing)',
+  soundId: FREE_STANDARD_SOUND_ID,
+  soundName: FREE_STANDARD_SOUND_NAME,
   timezone: 'Local',
   lovedOneName: '',
   customMessage: '',
-  greetingEnabled: true,
-  speechGreeting: true,
+  greetingEnabled: false,
+  speechGreeting: false,
   isDefaultSample: true
 };
 
@@ -48,12 +54,31 @@ export const saveGuestAlarms = (alarms) => {
   return alarms;
 };
 
+const sanitizeFreeGuestAlarm = (alarmData) => ({
+  ...alarmData,
+  soundId: FREE_STANDARD_SOUND_ID,
+  soundName: FREE_STANDARD_SOUND_NAME,
+  customSoundUrl: '',
+  photoUrl: '',
+  lovedOneName: '',
+  customMessage: '',
+  greetingEnabled: false,
+  speechGreeting: false,
+  e2eeEncryptedNotes: ''
+});
+
 export const createGuestAlarm = (alarmData) => {
   const existing = loadGuestAlarms();
+  const wantsActive = alarmData.active !== false;
+  if (wantsActive && existing.filter(a => a.active).length >= FREE_MAX_ACTIVE_ALARMS) {
+    const err = new Error(`Free plan allows up to ${FREE_MAX_ACTIVE_ALARMS} active alarms. Turn one off or start your 7-day trial.`);
+    err.code = 'FREE_PLAN_ALARM_LIMIT';
+    throw err;
+  }
   const newAlarm = {
-    ...alarmData,
+    ...sanitizeFreeGuestAlarm(alarmData),
     id: `guest-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    active: alarmData.active !== false,
+    active: wantsActive,
     isDefaultSample: false
   };
   return saveGuestAlarms([...existing, newAlarm]);
@@ -61,14 +86,33 @@ export const createGuestAlarm = (alarmData) => {
 
 export const updateGuestAlarm = (id, alarmData) => {
   const existing = loadGuestAlarms();
+  const target = existing.find(a => a.id === id);
+  const wantsActive = alarmData.active !== undefined ? Boolean(alarmData.active) : Boolean(target?.active);
+  if (wantsActive && target && !target.active) {
+    const otherActiveCount = existing.filter(a => a.id !== id && a.active).length;
+    if (otherActiveCount >= FREE_MAX_ACTIVE_ALARMS) {
+      const err = new Error(`Free plan allows up to ${FREE_MAX_ACTIVE_ALARMS} active alarms. Turn one off or start your 7-day trial.`);
+      err.code = 'FREE_PLAN_ALARM_LIMIT';
+      throw err;
+    }
+  }
   const next = existing.map((a) =>
-    a.id === id ? { ...a, ...alarmData, id, isDefaultSample: false } : a
+    a.id === id ? { ...a, ...sanitizeFreeGuestAlarm(alarmData), id, isDefaultSample: false } : a
   );
   return saveGuestAlarms(next);
 };
 
 export const toggleGuestAlarm = (id) => {
   const existing = loadGuestAlarms();
+  const target = existing.find(a => a.id === id);
+  if (target && !target.active) {
+    const otherActiveCount = existing.filter(a => a.id !== id && a.active).length;
+    if (otherActiveCount >= FREE_MAX_ACTIVE_ALARMS) {
+      const err = new Error(`Free plan allows up to ${FREE_MAX_ACTIVE_ALARMS} active alarms. Turn one off or start your 7-day trial.`);
+      err.code = 'FREE_PLAN_ALARM_LIMIT';
+      throw err;
+    }
+  }
   const next = existing.map((a) =>
     a.id === id ? { ...a, active: !a.active, isDefaultSample: false } : a
   );

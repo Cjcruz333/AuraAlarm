@@ -1,4 +1,5 @@
 // Centralized API Client
+import { getOrCreateDeviceId } from '../utils/deviceId.js';
 
 const resolveBaseUrl = () => {
   const envUrl = import.meta.env.VITE_API_BASE_URL;
@@ -61,10 +62,12 @@ class ApiService {
 
     if (!response.ok) {
       let errorMessage = `HTTP error ${response.status}`;
+      let errorCode = null;
       if (isJson) {
         try {
           const errorData = await response.json();
           if (errorData?.error) errorMessage = errorData.error;
+          if (errorData?.code) errorCode = errorData.code;
         } catch {
           errorMessage = 'Cannot reach the server. Please check your connection.';
         }
@@ -73,7 +76,10 @@ class ApiService {
         console.warn(`[API Non-JSON Response] URL: ${targetUrl}, Status: ${response.status}, Body preview:`, text.slice(0, 150));
         errorMessage = 'Cannot reach the server. Please check your connection.';
       }
-      throw new Error(errorMessage);
+      const err = new Error(errorMessage);
+      if (errorCode) err.code = errorCode;
+      err.status = response.status;
+      throw err;
     }
 
     if (!isJson) {
@@ -120,12 +126,27 @@ class ApiService {
   }
 
   async register(payload) {
+    const deviceId = getOrCreateDeviceId();
     const data = await this.request('/auth/register', {
       method: 'POST',
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ ...payload, deviceId })
     });
     this.setToken(data.token);
     return data;
+  }
+
+  async verifyEmail(payload) {
+    const deviceId = getOrCreateDeviceId();
+    return await this.request('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, deviceId })
+    });
+  }
+
+  async resendVerification() {
+    return await this.request('/auth/resend-verification', {
+      method: 'POST'
+    });
   }
 
   async deleteAccount() {

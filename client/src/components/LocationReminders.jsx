@@ -13,9 +13,11 @@ import {
 import { api } from '../services/api.js';
 import { cryptoService } from '../services/cryptoService.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { hasPremiumAccess } from '../utils/planAccess.js';
 
-export const LocationReminders = ({ onRequestAuth }) => {
+export const LocationReminders = ({ onRequestAuth, hasPremiumAccess: hasPremiumProp, onOpenUpgrade }) => {
   const { user } = useAuth();
+  const hasPremium = hasPremiumProp !== undefined ? hasPremiumProp : hasPremiumAccess(user);
   const [reminders, setReminders] = useState([]);
   const [isAdding, setIsAdding] = useState(false);
   const [title, setTitle] = useState('');
@@ -29,15 +31,15 @@ export const LocationReminders = ({ onRequestAuth }) => {
   const [simulatedAlert, setSimulatedAlert] = useState(null);
 
   useEffect(() => {
-    if (user) {
+    if (user && hasPremium) {
       loadReminders();
     } else {
       setReminders([]);
     }
-  }, [user?.id]);
+  }, [user?.id, hasPremium]);
 
   const loadReminders = async () => {
-    if (!user) return;
+    if (!user || !hasPremium) return;
     try {
       const res = await api.getLocationReminders();
       setReminders(res.reminders || []);
@@ -115,7 +117,7 @@ export const LocationReminders = ({ onRequestAuth }) => {
     }
   };
 
-  if (!user) {
+  if (!user || !hasPremium) {
     return (
       <div className="space-y-6 animate-fadeIn">
         <div className="app-card rounded-3xl glass-panel border border-slate-800 p-6 sm:p-8 text-center max-w-xl mx-auto">
@@ -124,14 +126,18 @@ export const LocationReminders = ({ onRequestAuth }) => {
           </div>
           <h2 className="text-xl font-bold text-white mb-2">Location &amp; Email Reminders</h2>
           <p className="text-sm text-slate-300 mb-6">
-            Sign in to get personalised reminders by email and save location arrival alerts to your account.
+            {!user
+              ? 'Sign in to get personalised reminders by email and save location arrival alerts to your account.'
+              : 'You are on the Free Plan. Upgrade to Aura Pro to unlock location arrival alerts and email reminders.'}
           </p>
           <button
             type="button"
-            onClick={() => onRequestAuth?.('Sign in to get personalised reminders by email.', 'register')}
+            onClick={() => !user
+              ? onRequestAuth?.('Sign in to get personalised reminders by email.', 'register')
+              : onOpenUpgrade?.()}
             className="min-h-[48px] px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-600/25 transition-colors"
           >
-            Sign in / Create account
+            {!user ? 'Sign in / Create account' : 'Upgrade to Aura Pro'}
           </button>
         </div>
       </div>

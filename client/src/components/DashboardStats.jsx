@@ -14,19 +14,21 @@ import {
 import { api } from '../services/api.js';
 import { CardGridSkeleton } from './Skeletons.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { hasPremiumAccess } from '../utils/planAccess.js';
 
-export const DashboardStats = ({ onOpenShare, onRequestAuth }) => {
+export const DashboardStats = ({ onOpenShare, onRequestAuth, hasPremiumAccess: hasPremiumProp, onOpenUpgrade }) => {
   const { user } = useAuth();
+  const hasPremium = hasPremiumProp !== undefined ? hasPremiumProp : hasPremiumAccess(user);
   const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(() => Boolean(user));
+  const [loading, setLoading] = useState(() => Boolean(user && hasPremium));
 
   useEffect(() => {
-    if (user) {
+    if (user && hasPremium) {
       loadStats();
     } else {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, hasPremium]);
 
   const loadStats = async () => {
     try {
@@ -55,20 +57,24 @@ export const DashboardStats = ({ onOpenShare, onRequestAuth }) => {
 
   return (
     <div className="space-y-8 animate-fadeIn">
-      {!user && (
+      {(!user || !hasPremium) && (
         <div className="app-card rounded-2xl border border-indigo-500/35 bg-indigo-950/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold text-white">Cloud Backup &amp; Synced Stats</p>
             <p className="text-xs text-slate-300 mt-0.5">
-              Sign in to enable cloud backup and track your circadian metrics across devices.
+              {!user
+                ? 'Sign in to enable cloud backup and track your circadian metrics across devices.'
+                : 'You are on the Free Plan. Upgrade to Aura Pro to unlock cloud stats, streaks, and circadian analytics.'}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => onRequestAuth?.('Sign in to enable cloud backup for your wake history and alarms.', 'register')}
+            onClick={() => !user
+              ? onRequestAuth?.('Sign in to enable cloud backup for your wake history and alarms.', 'register')
+              : onOpenUpgrade?.()}
             className="shrink-0 min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
           >
-            Sign in / Create account
+            {!user ? 'Sign in / Create account' : 'Upgrade to Aura Pro'}
           </button>
         </div>
       )}

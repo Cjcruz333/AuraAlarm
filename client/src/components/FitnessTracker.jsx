@@ -16,13 +16,15 @@ import {
 import { api } from '../services/api.js';
 import { CardGridSkeleton } from './Skeletons.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { hasPremiumAccess } from '../utils/planAccess.js';
 import confetti from 'canvas-confetti';
 
-export const FitnessTracker = ({ onRequestAuth }) => {
+export const FitnessTracker = ({ onRequestAuth, hasPremiumAccess: hasPremiumProp, onOpenUpgrade }) => {
   const { user } = useAuth();
+  const hasPremium = hasPremiumProp !== undefined ? hasPremiumProp : hasPremiumAccess(user);
   const [plans, setPlans] = useState([]);
   const [plansError, setPlansError] = useState('');
-  const [isLoadingPlans, setIsLoadingPlans] = useState(() => Boolean(user));
+  const [isLoadingPlans, setIsLoadingPlans] = useState(() => Boolean(user && hasPremium));
   const [nutrition, setNutrition] = useState(null);
   const [activeWorkout, setActiveWorkout] = useState(null);
   const [currentExerciseIdx, setCurrentExerciseIdx] = useState(0);
@@ -32,7 +34,7 @@ export const FitnessTracker = ({ onRequestAuth }) => {
   const [newMealCalories, setNewMealCalories] = useState('');
 
   useEffect(() => {
-    if (user) {
+    if (user && hasPremium) {
       setIsLoadingPlans(true);
       loadFitnessData();
     } else {
@@ -40,7 +42,7 @@ export const FitnessTracker = ({ onRequestAuth }) => {
       setNutrition(null);
       setIsLoadingPlans(false);
     }
-  }, [user?.id]);
+  }, [user?.id, hasPremium]);
 
   const loadFitnessData = async () => {
     const [plansResult, nutritionResult] = await Promise.allSettled([
@@ -146,7 +148,7 @@ export const FitnessTracker = ({ onRequestAuth }) => {
     }
   };
 
-  if (!user) {
+  if (!user || !hasPremium) {
     return (
       <div className="space-y-6 animate-fadeIn">
         <div className="app-card rounded-3xl glass-panel border border-slate-800 p-6 sm:p-8 text-center max-w-xl mx-auto">
@@ -155,17 +157,23 @@ export const FitnessTracker = ({ onRequestAuth }) => {
           </div>
           <h2 className="text-xl font-bold text-white mb-2">Fitness &amp; Fuel</h2>
           <p className="text-sm text-slate-300 mb-2">
-            Create an account to start your 7-day free trial and unlock guided workouts and nutrition tracking.
+            {!user
+              ? 'Create an account to start your 7-day free trial and unlock guided workouts and nutrition tracking.'
+              : 'You are on the Free Plan. Upgrade to Aura Pro to unlock guided workouts and nutrition tracking.'}
           </p>
           <p className="text-xs text-slate-400 mb-6">
-            No card is needed to start your 7-day free trial.
+            {!user
+              ? 'No card is needed to start your 7-day free trial.'
+              : 'Your basic alarms and standard sleep sounds keep working on the Free Plan.'}
           </p>
           <button
             type="button"
-            onClick={() => onRequestAuth?.('Create an account to start your 7-day free trial and unlock guided workouts and nutrition tracking.', 'register')}
+            onClick={() => !user
+              ? onRequestAuth?.('Create an account to start your 7-day free trial and unlock guided workouts and nutrition tracking.', 'register')
+              : onOpenUpgrade?.()}
             className="min-h-[48px] px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg shadow-indigo-600/25 transition-colors"
           >
-            Create Account — Start 7-Day Trial
+            {!user ? 'Create Account — Start 7-Day Trial' : 'Upgrade to Aura Pro'}
           </button>
         </div>
       </div>

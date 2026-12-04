@@ -56,6 +56,12 @@ import {
   toggleGuestAlarm,
   deleteGuestAlarm
 } from './utils/guestStorage.js';
+import {
+  hasPremiumAccess,
+  isFreeTrialActive,
+  isFreeTrialExpired,
+  isFreeTrialExpiringSoon
+} from './utils/planAccess.js';
 import { BottomTabBar } from './components/BottomTabBar.jsx';
 import { AccountSheet } from './components/AccountSheet.jsx';
 import { AlarmListSkeleton, AppBootSkeleton } from './components/Skeletons.jsx';
@@ -64,6 +70,13 @@ import { AppSplash } from './components/AppSplash.jsx';
 const getPasswordResetTokenFromHash = () => {
   const [route, query = ''] = window.location.hash.split('?', 2);
   return route === '#reset-password'
+    ? new URLSearchParams(query).get('token') || ''
+    : '';
+};
+
+const getVerifyEmailTokenFromHash = () => {
+  const [route, query = ''] = window.location.hash.split('?', 2);
+  return route === '#verify-email'
     ? new URLSearchParams(query).get('token') || ''
     : '';
 };
@@ -90,34 +103,6 @@ const readDismissedBanners = () => {
   }
 };
 
-const isFreeTrialActive = (user) => {
-  if (!user || user.username === 'demo') return false;
-  if (user.isPro && user.subscriptionStatus === 'active') return false;
-  const trialEndsAt = Date.parse(user.trialEndsAt || '');
-  return Number.isFinite(trialEndsAt) && trialEndsAt > Date.now();
-};
-
-const isFreeTrialExpired = (user) => {
-  if (!user || user.username === 'demo' || user.isPro) return false;
-  const trialEndsAt = Date.parse(user.trialEndsAt || '');
-  return Number.isFinite(trialEndsAt) && trialEndsAt <= Date.now();
-};
-
-const isFreeTrialExpiringSoon = (user) => {
-  if (!isFreeTrialActive(user)) return false;
-  const trialEndsAt = Date.parse(user?.trialEndsAt || '');
-  const msRemaining = trialEndsAt - Date.now();
-  return msRemaining > 0 && msRemaining <= 24 * 60 * 60 * 1000;
-};
-
-const hasActiveSubscription = (user) => {
-  if (isFreeTrialActive(user)) return true;
-  if (!user?.isPro || user.username === 'demo' || user.subscriptionStatus !== 'active') return false;
-  if (user.proPlan === 'pro_lifetime' && !user.proExpiresAt) return true;
-  const expiresAt = Date.parse(user.proExpiresAt || '');
-  return Number.isFinite(expiresAt) && expiresAt > Date.now();
-};
-
 export default function App() {
   const { user, loading, refreshUser, logout } = useAuth();
   const { t } = useSettings();
@@ -135,7 +120,7 @@ export default function App() {
     notificationPermission,
     requestNotificationPermission
   } = useAlarm();
-  const isPreview = !hasActiveSubscription(user);
+  const isPremium = hasPremiumAccess(user);
   const isTrialExpired = isFreeTrialExpired(user);
   const isTrialExpiringSoon = isFreeTrialExpiringSoon(user);
 
@@ -155,7 +140,7 @@ export default function App() {
   const [referralReminderError, setReferralReminderError] = useState('');
   const expiryTimestamp = Date.parse(user?.proExpiresAt || '');
   const timeUntilExpiry = expiryTimestamp - currentTime.getTime();
-  const shouldCheckReferralReminder = hasActiveSubscription(user) &&
+  const shouldCheckReferralReminder = isPremium &&
     user.proPlan !== 'pro_lifetime' &&
     Number.isFinite(expiryTimestamp) &&
     timeUntilExpiry > 0 &&
@@ -165,7 +150,8 @@ export default function App() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [alarmToEdit, setAlarmToEdit] = useState(null);
   const [resetToken, setResetToken] = useState(getPasswordResetTokenFromHash);
-  const [isBiometricModalOpen, setIsBiometricModalOpen] = useState(() => Boolean(resetToken));
+  const [verifyEmailToken, setVerifyEmailToken] = useState(getVerifyEmailTokenFromHash);
+  const [isBiometricModalOpen, setIsBiometricModalOpen] = useState(() => Boolean(resetToken || verifyEmailToken));
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
@@ -187,7 +173,7 @@ export default function App() {
   }, []);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
-  const [authModalTab, setAuthModalTab] = useState(() => resetToken ? 'reset' : 'login');
+  const [authModalTab, setAuthModalTab] = useState(() => (resetToken ? 'reset' : (verifyEmailToken ? 'verify' : 'login')));
   const [authPromptMessage, setAuthPromptMessage] = useState('');
   const [dismissedBanners, setDismissedBanners] = useState(readDismissedBanners);
 
@@ -355,16 +341,24 @@ export default function App() {
   }, [activeTab, user]);
 
   useEffect(() => {
-    const handlePasswordResetLink = () => {
+    const handleHashAuthLinks = () => {
       const token = getPasswordResetTokenFromHash();
-      if (!token) return;
-      setResetToken(token);
-      setAuthModalTab('reset');
-      setIsBiometricModalOpen(true);
+      if (token) {
+        setResetToken(token);
+        setAuthModalTab('reset');
+        setIsBiometricModalOpen(true);
+        return;
+      }
+      const vToken = getVerifyEmailTokenFromHash();
+      if (vToken) {
+        setVerifyEmailToken(vToken);
+        setAuthModalTab('verify');
+        setIsBiometricModalOpen(true);
+      }
     };
 
-    window.addEventListener('hashchange', handlePasswordResetLink);
-    return () => window.removeEventListener('hashchange', handlePasswordResetLink);
+    window.addEventListener('hashchange', handleHashAuthLinks);
+    return () => window.removeEventListener('hashchange', handleHashAuthLinks);
   }, []);
 
   useEffect(() => {
@@ -424,40 +418,28 @@ export default function App() {
       requestAuthForFeature('Sign in to share your wake streak milestone.', 'register');
       return;
     }
-    if (!hasActiveSubscription(user)) {
+    if (!isPremium) {
       openSubscription();
       return;
     }
     setIsShareModalOpen(true);
   };
 
-  // Alarm Handlers (Guests store locally; signed-in users keep existing subscription/trial flow)
+  // Alarm Handlers (Guests & signed-in Free Plan share identical 3-active-alarm basic tier; Pro/trial unlock all features)
   const handleOpenAddAlarm = () => {
     audioEngine.unlockAudio();
-    if (user && isPreview) {
-      openSubscription();
-      return;
-    }
     setAlarmToEdit(null);
     setIsEditModalOpen(true);
   };
 
   const handleOpenEditAlarm = (alarm) => {
     audioEngine.unlockAudio();
-    if (user && isPreview) {
-      openSubscription();
-      return;
-    }
     setAlarmToEdit(alarm);
     setIsEditModalOpen(true);
   };
 
   const handleSetAlarmForCountry = (countryItem) => {
     audioEngine.unlockAudio();
-    if (user && isPreview) {
-      openSubscription();
-      return;
-    }
     setAlarmToEdit({
       timezone: countryItem.timezone,
       label: `Wake Up in ${countryItem.city}`,
@@ -471,16 +453,17 @@ export default function App() {
     audioEngine.unlockAudio();
     console.log('[App] 💾 handleSaveAlarm called with data:', alarmData);
     if (!user) {
-      if (alarmData.id) {
-        setAlarms(updateGuestAlarm(alarmData.id, alarmData));
-      } else {
-        setAlarms(createGuestAlarm(alarmData));
-        trackAlarmCreated();
+      try {
+        if (alarmData.id) {
+          setAlarms(updateGuestAlarm(alarmData.id, alarmData));
+        } else {
+          setAlarms(createGuestAlarm(alarmData));
+          trackAlarmCreated();
+        }
+      } catch (err) {
+        setMilestoneToast(err.message || 'Free plan allows up to 3 active alarms.');
+        openSubscription();
       }
-      return;
-    }
-    if (isPreview) {
-      openSubscription();
       return;
     }
     try {
@@ -495,23 +478,28 @@ export default function App() {
       loadAlarms();
     } catch (err) {
       console.error('[App] Save alarm error:', err);
+      if (err?.code === 'FREE_PLAN_ALARM_LIMIT' || err?.code === 'SUBSCRIPTION_REQUIRED') {
+        setMilestoneToast(err.message);
+        openSubscription();
+      }
     }
   };
 
   const handleToggleAlarm = async (id) => {
     audioEngine.unlockAudio();
     console.log('[App] 🔄 handleToggleAlarm called for alarm ID:', id);
-    if (user && isPreview) {
-      openSubscription();
-      return;
-    }
     if (notificationPermission === 'default') {
       try {
         await requestNotificationPermission();
       } catch (e) {}
     }
     if (!user) {
-      setAlarms(toggleGuestAlarm(id));
+      try {
+        setAlarms(toggleGuestAlarm(id));
+      } catch (err) {
+        setMilestoneToast(err.message || 'Free plan allows up to 3 active alarms.');
+        openSubscription();
+      }
       return;
     }
     try {
@@ -519,14 +507,14 @@ export default function App() {
       loadAlarms();
     } catch (err) {
       console.error('Toggle error:', err);
+      if (err?.code === 'FREE_PLAN_ALARM_LIMIT' || err?.code === 'SUBSCRIPTION_REQUIRED') {
+        setMilestoneToast(err.message);
+        openSubscription();
+      }
     }
   };
 
   const handleToggleAmPm = async (id) => {
-    if (user && isPreview) {
-      openSubscription();
-      return;
-    }
     const target = alarms.find(a => a.id === id);
     if (!target || !target.time) return;
     const [hStr, mStr] = String(target.time).split(':');
@@ -540,7 +528,7 @@ export default function App() {
       return;
     }
     try {
-      await api.updateAlarm(id, { ...target, time: newTime });
+      await api.updateAlarm(id, { time: newTime });
       loadAlarms();
     } catch (err) {
       console.error('Toggle AM/PM error:', err);
@@ -548,10 +536,6 @@ export default function App() {
   };
 
   const handleDeleteAlarm = async (id) => {
-    if (user && isPreview) {
-      openSubscription();
-      return;
-    }
     if (!confirm('Are you sure you want to delete this alarm?')) return;
     if (!user) {
       setAlarms(deleteGuestAlarm(id));
@@ -615,7 +599,7 @@ export default function App() {
         key: 'trial_ended',
         tone: 'warning',
         Icon: Clock,
-        text: '7-day free trial ended — upgrade to keep alarms ringing.',
+        text: 'Your free trial ended. You are on the free plan. Upgrade to unlock greetings, VIP sounds and more.',
         actionLabel: 'Upgrade PRO',
         onAction: openSubscription
       });
@@ -1004,7 +988,7 @@ export default function App() {
             )}
 
             {/* Calm Membership / VIP Callout (payment errors & pending status live in the single slim priority banner) */}
-            {hasActiveSubscription(user) ? (
+            {isPremium ? (
               <div className="rounded-2xl p-4 bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
@@ -1128,18 +1112,26 @@ export default function App() {
           <SleepSoundPlayer
             onOpenUpgrade={openSubscription}
             onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)}
-            hasVipAccess={hasActiveSubscription(user)}
+            hasVipAccess={isPremium}
           />
         )}
 
         {/* TAB 3: FITNESS & NUTRITION */}
         {activeTab === 'fitness' && (
-          <FitnessTracker onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)} />
+          <FitnessTracker
+            onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)}
+            hasPremiumAccess={isPremium}
+            onOpenUpgrade={openSubscription}
+          />
         )}
 
         {/* TAB 4: LOCATION REMINDERS */}
         {activeTab === 'location' && (
-          <LocationReminders onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)} />
+          <LocationReminders
+            onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)}
+            hasPremiumAccess={isPremium}
+            onOpenUpgrade={openSubscription}
+          />
         )}
 
         {/* TAB 5: DASHBOARD & STREAKS */}
@@ -1147,12 +1139,18 @@ export default function App() {
           <DashboardStats
             onOpenShare={handleOpenStreakShare}
             onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)}
+            hasPremiumAccess={isPremium}
+            onOpenUpgrade={openSubscription}
           />
         )}
 
         {/* TAB 6: LOVED ONE PEACE OF MIND */}
         {activeTab === 'peace' && (
-          <LovedOnePeaceOfMind onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)} />
+          <LovedOnePeaceOfMind
+            onRequestAuth={(msg, tab) => requestAuthForFeature(msg, tab)}
+            hasPremiumAccess={isPremium}
+            onOpenUpgrade={openSubscription}
+          />
         )}
 
         {activeTab === 'referrals' && (
@@ -1235,6 +1233,8 @@ export default function App() {
         onClose={() => setIsEditModalOpen(false)}
         alarmToEdit={alarmToEdit}
         onSave={handleSaveAlarm}
+        isPremium={isPremium}
+        onOpenUpgrade={openSubscription}
       />
 
       {/* Biometric Security Modal */}
@@ -1243,6 +1243,11 @@ export default function App() {
         onClose={() => { setIsBiometricModalOpen(false); setAuthPromptMessage(''); }}
         initialTab={authModalTab}
         resetToken={resetToken}
+        verifyEmailToken={verifyEmailToken}
+        onVerifyComplete={() => {
+          setVerifyEmailToken('');
+          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+        }}
         onResetComplete={handlePasswordResetComplete}
         promptMessage={authPromptMessage}
       />

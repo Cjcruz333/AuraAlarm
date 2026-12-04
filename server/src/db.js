@@ -25,7 +25,9 @@ const DEFAULT_DATA = {
   subscriptions: [],
   transactions: [],
   payments: [],
-  referralRewards: []
+  referralRewards: [],
+  trialConsumedEmails: [],
+  trialDeviceHashes: []
 };
 
 const cloneData = data => JSON.parse(JSON.stringify(data));
