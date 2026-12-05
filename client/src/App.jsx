@@ -690,14 +690,14 @@ export default function App() {
               : 'bg-amber-950/45 border-amber-500/35 text-amber-100'
           }`}
         >
-          <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8 min-h-[48px] py-1.5 flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8 min-h-[48px] py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2.5 gap-y-1.5">
+            <div className="flex items-center gap-2 min-w-0 flex-1 basis-[210px]">
               <activeStatusBanner.Icon className={`w-4 h-4 shrink-0 ${activeStatusBanner.tone === 'error' ? 'text-rose-300' : 'text-amber-300'}`} />
-              <p className="text-xs sm:text-sm font-medium line-clamp-2 leading-snug break-words">
+              <p className="text-xs sm:text-sm font-medium leading-snug break-words">
                 {activeStatusBanner.text}
               </p>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 ml-auto">
               {activeStatusBanner.actionLabel && (
                 <button
                   type="button"
@@ -804,7 +804,7 @@ export default function App() {
                       <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                       <span>7-Day Free Trial • No Credit Card Required to Start</span>
                     </div>
-                    <h1 className="text-3xl sm:text-4xl xl:text-[2.5rem] font-extrabold tracking-tight text-white mb-3.5 leading-[1.15]">
+                    <h1 className="text-3xl sm:text-4xl xl:text-[2.5rem] font-extrabold tracking-normal text-white mb-3.5 leading-[1.2]">
                       Wake Up Energized with Smart Loved-One Alarms &amp; Sleep Soundscapes
                     </h1>
                     <p className="text-base sm:text-[17px] text-slate-300 mb-6 leading-relaxed">
@@ -902,7 +902,7 @@ export default function App() {
                             <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
                               Morning Wake-Up
                             </span>
-                            <div className="text-3xl font-extrabold tracking-tight text-white font-mono mt-0.5">
+                            <div className="text-3xl font-extrabold tracking-normal text-white font-mono mt-0.5">
                               06:30 <span className="text-base font-bold text-indigo-300">AM</span>
                             </div>
                           </div>
@@ -960,10 +960,10 @@ export default function App() {
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Secure sign-in • Encrypted in transit (HTTPS)</span>
                   </div>
-                  <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white mb-2">
+                  <h1 className="text-3xl sm:text-4xl font-extrabold tracking-normal leading-[1.2] text-white mb-2.5">
                     Minimalist Smart Alarms
                   </h1>
-                  <p className="text-sm text-slate-300">
+                  <p className="text-sm leading-relaxed text-slate-300">
                     Wake up greeting your special someone, accompanied by adaptive time greetings (&ldquo;Good night&rdquo;, &ldquo;Good morning&rdquo;, &ldquo;Good afternoon&rdquo;, or &ldquo;Good evening&rdquo; — currently &ldquo;{t(getLocalGreeting(currentTime))}&rdquo;), custom personal media chimes, and instant loved-one peace-of-mind alerts.
                   </p>
                 </div>

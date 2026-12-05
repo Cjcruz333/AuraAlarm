@@ -163,7 +163,7 @@ export const WorldClock = ({ onSetAlarmForCountry }) => {
               <Globe className="w-3.5 h-3.5 text-indigo-400" />
               <span>Worldwide Synchronized Alarm Suite • All 24 Timezones</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-extrabold leading-[1.2] text-white tracking-normal">
               Global World Clock & Country Alarms
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl mt-1">
@@ -185,7 +185,7 @@ export const WorldClock = ({ onSetAlarmForCountry }) => {
                 {localInfo.isDay ? 'Day' : 'Night'}
               </span>
             </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono my-1 tracking-tight">
+            <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono my-1 tracking-normal">
               {localInfo.timeStr}
             </div>
             <div className="text-xs text-slate-300">
@@ -245,7 +245,7 @@ export const WorldClock = ({ onSetAlarmForCountry }) => {
                   </div>
 
                   <div className="my-3">
-                    <span className="text-3xl font-extrabold text-white font-mono tracking-tight block">
+                    <span className="text-3xl font-extrabold text-white font-mono tracking-normal block">
                       {zInfo.timeStr}
                     </span>
                     <div className="flex items-center justify-between text-xs text-slate-300 mt-1">

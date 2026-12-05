@@ -55,7 +55,7 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
         {/* Left: Time & Information */}
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white font-mono">
+            <span className="text-3xl sm:text-4xl font-extrabold tracking-normal text-white font-mono">
               {formatTime(alarm.time)}
             </span>
 

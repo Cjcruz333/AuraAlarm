@@ -526,7 +526,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                 <Crown className="w-3.5 h-3.5 text-amber-400" />
                 <span>OFFICIAL MONETIZATION & VERIFIED VIP PASS</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-extrabold leading-[1.2] text-white tracking-normal">
                 Upgrade to AuraAlarm VIP
               </h2>
               <p className="text-xs sm:text-sm text-slate-300 mt-1">
@@ -560,7 +560,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div className="flex-1 min-w-0 text-left">
-                  <p className="font-bold text-white leading-tight">
+                  <p className="font-bold text-white leading-snug">
                     7-Day Free Trial Starts When You Create an Account
                   </p>
                   <p className="text-xs text-indigo-200/80 mt-0.5">
@@ -577,7 +577,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                   🎁
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-bold text-emerald-300 leading-tight">
+                  <p className="font-bold text-emerald-300 leading-snug">
                     You're on a 7-Day Free Trial!
                   </p>
                   <p className="text-xs text-emerald-200/70 mt-0.5">
@@ -600,7 +600,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                   <AlertCircle className="w-5 h-5 text-rose-400" />
                 </div>
                 <div className="flex-1 min-w-0 text-left">
-                  <p className="font-bold text-rose-300 leading-tight">
+                  <p className="font-bold text-rose-300 leading-snug">
                     Your 7-Day Free Trial Has Ended
                   </p>
                   <p className="text-xs text-rose-200/80 mt-0.5">

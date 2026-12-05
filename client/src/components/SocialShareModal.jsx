@@ -311,7 +311,7 @@ export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
 
           {/* Huge Golden Streak Days */}
           <div className="my-2">
-            <div className={`text-6xl sm:text-7xl font-black font-mono tracking-tight ${currentSkin.streakText}`}>
+            <div className={`text-6xl sm:text-7xl font-black font-mono tracking-normal ${currentSkin.streakText}`}>
               {streakDays}
             </div>
             <span className="text-xs font-extrabold uppercase tracking-widest text-amber-400 font-sans block mt-1">

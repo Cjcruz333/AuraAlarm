@@ -164,11 +164,11 @@ export const SleepSoundPlayer = ({ onOpenUpgrade, onRequestAuth, hasVipAccess })
         <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-all ${
+          <div className="flex items-center gap-3 sm:gap-4 w-full md:w-auto">
+            <div className={`w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl flex items-center justify-center transition-all ${
               sleepTrack ? 'bg-indigo-600 shadow-lg shadow-indigo-600/40 text-white animate-pulse' : 'bg-slate-800 text-slate-400'
             }`}>
-              <Moon className="w-8 h-8" />
+              <Moon className="w-7 h-7 sm:w-8 sm:h-8" />
             </div>
 
             <div>
@@ -211,13 +211,13 @@ export const SleepSoundPlayer = ({ onOpenUpgrade, onRequestAuth, hasVipAccess })
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-400 mr-2">Timer:</span>
+            <div className="flex flex-wrap items-center justify-center md:justify-end gap-1.5 sm:gap-2 w-full md:w-auto">
+              <span className="text-xs font-semibold text-slate-400 mr-1">Timer:</span>
               {timerOptions.map(m => (
                 <button
                   key={m}
                   onClick={() => setSelectedDuration(m)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                  className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                     selectedDuration === m
                       ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
                       : 'bg-slate-800 text-slate-400 hover:text-white'

@@ -228,7 +228,7 @@ export const Navbar = ({
               </div>
             </div>
 
-            {/* Right: ONLY VIP/Trial button + Avatar button (44px+ tap targets) */}
+            {/* Right: Compact VIP/Trial button + Avatar button */}
             <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
@@ -237,7 +237,7 @@ export const Navbar = ({
                   onOpenUpgrade();
                 }}
                 aria-label="Membership and VIP"
-                className={`min-h-[44px] min-w-[44px] flex items-center justify-center gap-1 px-2 rounded-xl text-xs font-extrabold border transition-transform ${
+                className={`min-h-[40px] sm:min-h-[44px] flex items-center justify-center gap-1 px-2 sm:px-2.5 rounded-xl text-[11px] sm:text-xs font-extrabold border transition-transform ${
                   user?.isPro
                     ? 'bg-amber-500/20 border-amber-400/60 text-amber-300'
                     : isTrialActive
@@ -247,9 +247,9 @@ export const Navbar = ({
                         : 'bg-amber-500 border-amber-400 text-slate-950'
                 }`}
               >
-                <Crown className={`w-4 h-4 shrink-0 ${user?.isPro ? 'text-amber-400 fill-amber-400' : isTrialActive ? 'text-emerald-400' : isTrialExpired ? 'text-amber-300' : 'fill-slate-950'}`} />
+                <Crown className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${user?.isPro ? 'text-amber-400 fill-amber-400' : isTrialActive ? 'text-emerald-400' : isTrialExpired ? 'text-amber-300' : 'fill-slate-950'}`} />
                 <span className="font-bold whitespace-nowrap">
-                  {user?.isPro ? 'VIP' : isTrialActive ? trialShortLabel : isTrialExpired ? 'Expired' : 'Upgrade PRO'}
+                  {user?.isPro ? 'VIP' : isTrialActive ? trialShortLabel : isTrialExpired ? 'Expired' : 'PRO'}
                 </span>
               </button>
 
@@ -260,9 +260,9 @@ export const Navbar = ({
                   onOpenAccountSheet ? onOpenAccountSheet() : onOpenBiometrics();
                 }}
                 aria-label="Account menu"
-                className="min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center rounded-xl focus:outline-none"
+                className="min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-xl focus:outline-none"
               >
-                <div className="relative w-9 h-9 rounded-full overflow-hidden border-2 border-slate-700 bg-slate-800 flex items-center justify-center text-xs font-bold text-indigo-300">
+                <div className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border-2 border-slate-700 bg-slate-800 flex items-center justify-center text-xs font-bold text-indigo-300">
                   {user?.lovedOne?.photoUrl ? (
                     <img
                       src={api.resolveAssetUrl(user.lovedOne.photoUrl)}
@@ -294,7 +294,7 @@ export const Navbar = ({
               className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl shadow-lg shadow-indigo-500/20 shrink-0"
             />
             <div className="min-w-0 flex-1">
-              <span className="block text-[15px] leading-5 sm:text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent whitespace-nowrap">
+              <span className="block text-[15px] leading-5 sm:text-xl font-bold tracking-normal bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent whitespace-nowrap">
                 AuraAlarm
               </span>
               {/* Phone (< 640px): Full Greeting + name, Full Date • Live Clock */}
@@ -338,7 +338,7 @@ export const Navbar = ({
             </div>
           </div>
 
-          {/* Right Actions: ONLY Get Android App (when applicable), Upgrade PRO / Trial, and Sign In or Avatar */}
+          {/* Right Actions: Compact on mobile so greeting/date never squeeze */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {showAppButton && (
               <a
@@ -346,11 +346,10 @@ export const Navbar = ({
                 download="auraalarm.apk"
                 onClick={() => trackDownloadAppClick('android_header')}
                 aria-label="Get Android App"
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-200 border border-indigo-500/40 text-xs font-bold transition-all whitespace-nowrap shrink-0"
+                className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 text-indigo-200 border border-indigo-500/40 text-xs font-bold transition-all whitespace-nowrap shrink-0"
                 title="Download AuraAlarm Android APK"
               >
                 <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-300 shrink-0" />
-                <span className="sm:hidden max-[375px]:hidden">App</span>
                 <span className="hidden sm:inline">Get Android App</span>
               </a>
             )}
@@ -359,7 +358,7 @@ export const Navbar = ({
             <button
               type="button"
               onClick={onOpenUpgrade}
-              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all duration-200 shadow-md whitespace-nowrap shrink-0 ${
+              className={`min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all duration-200 shadow-md whitespace-nowrap shrink-0 ${
                 user?.isPro
                   ? 'bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-500/25 border border-amber-400 text-amber-200'
                   : isTrialActive
@@ -392,7 +391,7 @@ export const Navbar = ({
               <button
                 type="button"
                 onClick={onOpenBiometrics}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[40px] sm:min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-[11px] sm:text-xs font-bold transition-colors whitespace-nowrap shrink-0"
                 title="Sign In or Create Account"
               >
                 <ShieldCheck className="hidden sm:inline w-4 h-4 text-emerald-400 shrink-0" />
@@ -413,9 +412,9 @@ export const Navbar = ({
                   aria-label="Account menu"
                   aria-expanded={isAccountDropdownOpen}
                   aria-haspopup="menu"
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-slate-800/70 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  className="min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] flex items-center justify-center rounded-xl hover:bg-slate-800/70 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 >
-                  <div className="relative w-9 h-9 rounded-full overflow-hidden border-2 border-slate-700 bg-slate-800 flex items-center justify-center text-xs font-bold text-indigo-200">
+                  <div className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border-2 border-slate-700 bg-slate-800 flex items-center justify-center text-xs font-bold text-indigo-200">
                     {user?.lovedOne?.photoUrl ? (
                       <img
                         src={api.resolveAssetUrl(user.lovedOne.photoUrl)}

@@ -169,7 +169,7 @@ html.app-mode .app-title-text {
   font-size: 22px;
   line-height: 28px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: normal;
 }
 
 html.app-mode .app-section-text {

@@ -115,7 +115,7 @@ export const AlarmRingingModal = () => {
         </div>
 
         {/* Current Alarm Time Display */}
-        <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight text-white mb-2 font-mono">
+        <h1 className="text-5xl sm:text-6xl font-extrabold tracking-normal leading-[1.2] text-white mb-2 font-mono">
           {formatTime(ringingAlarm.time)}
         </h1>
         <p className="text-sm font-medium text-slate-300 mb-6 flex items-center gap-1.5 justify-center">

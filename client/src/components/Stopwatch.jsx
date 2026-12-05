@@ -61,21 +61,21 @@ export const Stopwatch = () => {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 animate-fadeIn">
-      <header className="rounded-3xl border border-indigo-500/20 bg-gradient-to-br from-indigo-950/70 via-slate-900 to-slate-950 p-6 text-center sm:p-8">
+      <header className="rounded-3xl border border-indigo-500/20 bg-gradient-to-br from-indigo-950/70 via-slate-900 to-slate-950 p-4 text-center sm:p-8">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-300">
           <Timer className="h-6 w-6" />
         </div>
         <h1 className="text-2xl font-black text-white sm:text-3xl">{t('Stopwatch')}</h1>
         <p className="mt-2 text-sm text-slate-400">{t(isRunning ? 'Running' : elapsedMs > 0 ? 'Paused' : 'Ready')}</p>
-        <p className="mt-7 font-mono text-5xl font-extrabold tabular-nums tracking-tight text-white sm:text-7xl" aria-live="off">
+        <p className="mt-7 max-w-full overflow-hidden font-mono text-[clamp(1.75rem,10vw,4.5rem)] font-extrabold leading-[1.2] tabular-nums tracking-normal text-white" aria-live="off">
           {formatElapsed(elapsedMs)}
         </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
+        <div className="mt-7 flex flex-wrap justify-center gap-2.5 sm:gap-3">
           {isRunning ? (
             <button
               type="button"
               onClick={pause}
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400"
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 sm:px-5 py-2.5 sm:py-3 text-sm font-bold text-slate-950 hover:bg-amber-400"
             >
               <Pause className="h-4 w-4" /> {t('Pause')}
             </button>
@@ -83,7 +83,7 @@ export const Stopwatch = () => {
             <button
               type="button"
               onClick={start}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-500"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 sm:px-5 py-2.5 sm:py-3 text-sm font-bold text-white hover:bg-emerald-500"
             >
               <Play className="h-4 w-4 fill-current" /> {t('Start')}
             </button>
@@ -92,7 +92,7 @@ export const Stopwatch = () => {
             type="button"
             onClick={recordLap}
             disabled={!isRunning}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-3 text-sm font-bold text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 sm:px-5 py-2.5 sm:py-3 text-sm font-bold text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Flag className="h-4 w-4" /> {t('Lap')}
           </button>
@@ -100,7 +100,7 @@ export const Stopwatch = () => {
             type="button"
             onClick={reset}
             disabled={elapsedMs === 0 && !isRunning}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-3 text-sm font-bold text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 sm:px-5 py-2.5 sm:py-3 text-sm font-bold text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <RotateCcw className="h-4 w-4" /> {t('Reset')}
           </button>

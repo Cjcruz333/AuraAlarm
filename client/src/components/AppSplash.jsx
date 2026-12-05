@@ -33,7 +33,7 @@ export const AppSplash = ({ isAppMode }) => {
         alt="AuraAlarm"
         className="w-20 h-20 rounded-3xl shadow-2xl shadow-indigo-500/25 mb-4"
       />
-      <span className="text-xl font-extrabold tracking-tight text-white">AuraAlarm</span>
+      <span className="text-xl font-extrabold tracking-normal text-white">AuraAlarm</span>
     </div>
   );
 };
