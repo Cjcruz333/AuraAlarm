@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { hasPremiumAccess } from '../utils/planAccess.js';
+import { buildCompanionStatusUrl } from '../utils/siteUrl.js';
 
 export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiumProp, onOpenUpgrade }) => {
   const { user, updateLovedOne } = useAuth();
@@ -108,7 +109,7 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiu
   };
 
   const copyCompanionLink = () => {
-    const url = `${window.location.origin}/companion-status/${user?.id || 'demo-user-id'}`;
+    const url = buildCompanionStatusUrl(user?.id);
     navigator.clipboard.writeText(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 3000);

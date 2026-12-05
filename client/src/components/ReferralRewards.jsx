@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Copy, Crown, Gift, LoaderCircle, LockKeyhole, RefreshCw, Share2, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
+import { buildInviteLink } from '../utils/siteUrl.js';
 
 const formatNaira = amount => new Intl.NumberFormat('en-NG', {
   style: 'currency',
@@ -45,9 +46,7 @@ export const ReferralRewards = ({ onLogin, onRegister }) => {
     loadData();
   }, [user?.id]);
 
-  const referralLink = referralData?.referralCode
-    ? `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(referralData.referralCode)}`
-    : '';
+  const referralLink = buildInviteLink(referralData?.referralCode);
 
   const copyReferralLink = async () => {
     try {
