@@ -62,7 +62,7 @@ class NativeAlarmService {
   /**
    * Schedule exact alarm with AlarmManager.setAlarmClock
    */
-  async scheduleAlarm({ id, triggerTime, label, sound, days }) {
+  async scheduleAlarm({ id, triggerTime, label, sound, days, photoUrl }) {
     if (!this.isAndroidNative()) return;
     try {
       await NativeAlarmPlugin.scheduleAlarm({
@@ -70,7 +70,8 @@ class NativeAlarmService {
         triggerTime: Number(triggerTime),
         label: label || 'Wake-Up Call',
         sound: sound || 'alarm_chime',
-        days: Array.isArray(days) ? days.join(',') : (days || '')
+        days: Array.isArray(days) ? days.join(',') : (days || ''),
+        photoUrl: photoUrl || ''
       });
       console.log('✅ [NativeAlarm] Scheduled exact alarm clock for:', id, new Date(triggerTime));
     } catch (e) {
@@ -115,6 +116,7 @@ class NativeAlarmService {
         label: a.label || 'Wake-Up Alarm',
         sound: a.sound || 'alarm_chime',
         days: Array.isArray(a.days) ? a.days.join(',') : (a.days || ''),
+        photoUrl: a.photoUrl || '',
         active: Boolean(a.active)
       }));
 

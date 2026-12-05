@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { nativeAlarmService } from './nativeAlarm.js';
+import { api } from './api.js';
 import { getLocalGreeting } from '../utils/greeting.js';
 
 const ALARM_CHANNEL_ID = 'aura-alarms-v2';
@@ -232,10 +233,12 @@ class NotificationService {
   /**
    * Schedule active alarms and 10-minute advance reminders on the phone/browser.
    */
-  async syncAlarmsToDevice(alarms = []) {
+  async syncAlarmsToDevice(alarms = [], options = {}) {
     const permission = await this.getPermissionStatus();
     const activeAlarms = (alarms || []).filter(a => a && a.active);
     const now = new Date();
+    const isPremium = Boolean(options?.isPremium);
+    const fallbackLovedOnePhoto = isPremium ? (options?.defaultLovedOnePhotoUrl || '') : '';
 
     // Native Android exact AlarmManager.setAlarmClock synchronization
     if (nativeAlarmService.isAndroidNative()) {
@@ -244,12 +247,17 @@ class NotificationService {
         for (const alarm of activeAlarms) {
           const triggerAt = this.getNextTriggerDate(alarm, now);
           if (!triggerAt) continue;
+          const rawPhoto = isPremium ? (alarm.photoUrl || fallbackLovedOnePhoto || '') : '';
+          const resolvedPhoto = rawPhoto && !rawPhoto.startsWith('blob:')
+            ? api.resolveAssetUrl(rawPhoto)
+            : '';
           nativePayload.push({
             id: alarm.id,
             triggerTime: triggerAt.getTime(),
             label: alarm.label || 'Wake-Up Call',
             sound: alarm.soundName || 'alarm_chime',
             days: alarm.days || [],
+            photoUrl: resolvedPhoto,
             active: true
           });
         }

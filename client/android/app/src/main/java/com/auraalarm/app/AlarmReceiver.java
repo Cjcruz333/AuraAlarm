@@ -21,6 +21,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             String alarmId = intent.getStringExtra("alarmId");
             String label = intent.getStringExtra("label");
             String sound = intent.getStringExtra("sound");
+            String photoPath = intent.getStringExtra("photoPath");
 
             // Acquire temporary WakeLock to guarantee CPU stays active until foreground service takes over
             PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
@@ -38,6 +39,9 @@ public class AlarmReceiver extends BroadcastReceiver {
             serviceIntent.putExtra("alarmId", alarmId);
             serviceIntent.putExtra("label", label);
             serviceIntent.putExtra("sound", sound);
+            if (photoPath != null) {
+                serviceIntent.putExtra("photoPath", photoPath);
+            }
 
             try {
                 ContextCompat.startForegroundService(context, serviceIntent);

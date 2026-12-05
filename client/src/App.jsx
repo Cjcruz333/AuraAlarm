@@ -690,10 +690,10 @@ export default function App() {
               : 'bg-amber-950/45 border-amber-500/35 text-amber-100'
           }`}
         >
-          <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8 min-h-[48px] py-1 flex items-center justify-between gap-2.5">
+          <div className="max-w-[1200px] mx-auto px-3 sm:px-6 lg:px-8 min-h-[48px] py-1.5 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <activeStatusBanner.Icon className={`w-4 h-4 shrink-0 ${activeStatusBanner.tone === 'error' ? 'text-rose-300' : 'text-amber-300'}`} />
-              <p className="text-xs sm:text-sm font-medium truncate">
+              <p className="text-xs sm:text-sm font-medium line-clamp-2 leading-snug break-words">
                 {activeStatusBanner.text}
               </p>
             </div>

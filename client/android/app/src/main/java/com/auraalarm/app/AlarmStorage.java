@@ -18,14 +18,20 @@ public class AlarmStorage {
         public String label;
         public String sound;
         public String days;
+        public String photoPath;
         public boolean active;
 
         public StoredAlarm(String id, long triggerTime, String label, String sound, String days, boolean active) {
+            this(id, triggerTime, label, sound, days, "", active);
+        }
+
+        public StoredAlarm(String id, long triggerTime, String label, String sound, String days, String photoPath, boolean active) {
             this.id = id;
             this.triggerTime = triggerTime;
             this.label = label;
             this.sound = sound;
             this.days = days;
+            this.photoPath = photoPath != null ? photoPath : "";
             this.active = active;
         }
 
@@ -36,6 +42,7 @@ public class AlarmStorage {
             obj.put("label", label);
             obj.put("sound", sound);
             obj.put("days", days);
+            obj.put("photoPath", photoPath != null ? photoPath : "");
             obj.put("active", active);
             return obj;
         }
@@ -47,9 +54,36 @@ public class AlarmStorage {
                 obj.optString("label", "Alarm"),
                 obj.optString("sound", "alarm_chime"),
                 obj.optString("days", ""),
+                obj.optString("photoPath", ""),
                 obj.optBoolean("active", true)
             );
         }
+    }
+
+    public static synchronized void updatePhotoPath(Context context, String alarmId, String photoPath) {
+        if (alarmId == null || alarmId.isEmpty()) return;
+        List<StoredAlarm> alarms = getAlarms(context);
+        boolean changed = false;
+        for (StoredAlarm a : alarms) {
+            if (alarmId.equals(a.id)) {
+                a.photoPath = photoPath != null ? photoPath : "";
+                changed = true;
+            }
+        }
+        if (changed) {
+            persistAlarms(context, alarms);
+        }
+    }
+
+    public static synchronized String findPhotoPath(Context context, String alarmId) {
+        if (alarmId == null || alarmId.isEmpty()) return "";
+        List<StoredAlarm> alarms = getAlarms(context);
+        for (StoredAlarm a : alarms) {
+            if (alarmId.equals(a.id) && a.photoPath != null) {
+                return a.photoPath;
+            }
+        }
+        return "";
     }
 
     public static synchronized void saveAlarm(Context context, StoredAlarm alarm) {

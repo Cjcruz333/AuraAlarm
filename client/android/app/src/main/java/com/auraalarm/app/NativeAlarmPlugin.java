@@ -3,10 +3,13 @@ package com.auraalarm.app;
 import android.app.AlarmManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.util.Base64;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -14,11 +17,104 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import org.json.JSONArray;
 import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @CapacitorPlugin(name = "NativeAlarm")
 public class NativeAlarmPlugin extends Plugin {
+    private static final ExecutorService PHOTO_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final int MAX_PHOTO_DIM = 600;
+
+    private static String safeFileName(String alarmId) {
+        return alarmId.replaceAll("[^a-zA-Z0-9_-]", "_") + ".jpg";
+    }
+
+    private static File getPhotoFile(Context context, String alarmId) {
+        File dir = new File(context.getFilesDir(), "alarm_photos");
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        return new File(dir, safeFileName(alarmId));
+    }
+
+    private static void cachePhotoAsync(Context context, String alarmId, String photoUrl) {
+        if (alarmId == null || alarmId.isEmpty()) return;
+        final Context appContext = context.getApplicationContext();
+        PHOTO_EXECUTOR.execute(() -> {
+            File target = getPhotoFile(appContext, alarmId);
+            if (photoUrl == null || photoUrl.trim().isEmpty()) {
+                if (target.exists()) {
+                    target.delete();
+                }
+                AlarmStorage.updatePhotoPath(appContext, alarmId, "");
+                return;
+            }
+            try {
+                byte[] rawBytes = null;
+                if (photoUrl.startsWith("data:image/")) {
+                    int comma = photoUrl.indexOf(',');
+                    if (comma > 0) {
+                        rawBytes = Base64.decode(photoUrl.substring(comma + 1), Base64.DEFAULT);
+                    }
+                } else if (photoUrl.startsWith("http://") || photoUrl.startsWith("https://")) {
+                    HttpURLConnection conn = (HttpURLConnection) new URL(photoUrl).openConnection();
+                    conn.setConnectTimeout(8000);
+                    conn.setReadTimeout(10000);
+                    conn.setInstanceFollowRedirects(true);
+                    if (conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
+                        try (InputStream is = conn.getInputStream(); ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+                            byte[] buf = new byte[8192];
+                            int read;
+                            int total = 0;
+                            while ((read = is.read(buf)) != -1 && total < 8 * 1024 * 1024) {
+                                bos.write(buf, 0, read);
+                                total += read;
+                            }
+                            rawBytes = bos.toByteArray();
+                        }
+                    }
+                    conn.disconnect();
+                }
+                if (rawBytes == null || rawBytes.length == 0) return;
+
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length, bounds);
+                int sample = 1;
+                while (bounds.outWidth / sample > MAX_PHOTO_DIM * 2 || bounds.outHeight / sample > MAX_PHOTO_DIM * 2) {
+                    sample *= 2;
+                }
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inSampleSize = sample;
+                Bitmap decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length, opts);
+                if (decoded == null) return;
+
+                int w = decoded.getWidth();
+                int h = decoded.getHeight();
+                Bitmap scaled = decoded;
+                if (w > MAX_PHOTO_DIM || h > MAX_PHOTO_DIM) {
+                    float ratio = Math.min((float) MAX_PHOTO_DIM / w, (float) MAX_PHOTO_DIM / h);
+                    scaled = Bitmap.createScaledBitmap(decoded, Math.max(1, Math.round(w * ratio)), Math.max(1, Math.round(h * ratio)), true);
+                    if (scaled != decoded) decoded.recycle();
+                }
+
+                try (FileOutputStream fos = new FileOutputStream(target)) {
+                    scaled.compress(Bitmap.CompressFormat.JPEG, 85, fos);
+                }
+                scaled.recycle();
+                AlarmStorage.updatePhotoPath(appContext, alarmId, target.getAbsolutePath());
+            } catch (Exception ignored) {
+                // Never fail alarm scheduling if image download/decode fails
+            }
+        });
+    }
 
     @PluginMethod
     public void scheduleAlarm(PluginCall call) {
@@ -27,6 +123,7 @@ public class NativeAlarmPlugin extends Plugin {
         String label = call.getString("label", "Wake-Up Call");
         String sound = call.getString("sound", "alarm_chime");
         String days = call.getString("days", "");
+        String photoUrl = call.getString("photoUrl", "");
 
         if (id == null || triggerTime == null) {
             call.reject("id and triggerTime are required");
@@ -34,7 +131,12 @@ public class NativeAlarmPlugin extends Plugin {
         }
 
         Context context = getContext();
-        AlarmScheduler.scheduleAlarm(context, id, triggerTime, label, sound, days);
+        File existingFile = getPhotoFile(context, id);
+        String initialPhotoPath = (photoUrl != null && !photoUrl.trim().isEmpty() && existingFile.exists())
+            ? existingFile.getAbsolutePath()
+            : "";
+        AlarmScheduler.scheduleAlarm(context, id, triggerTime, label, sound, days, initialPhotoPath);
+        cachePhotoAsync(context, id, photoUrl);
 
         JSObject ret = new JSObject();
         ret.put("success", true);
@@ -94,9 +196,15 @@ public class NativeAlarmPlugin extends Plugin {
                 String label = item.optString("label", "Wake-Up Alarm");
                 String sound = item.optString("sound", "alarm_chime");
                 String days = item.optString("days", "");
+                String photoUrl = item.optString("photoUrl", "");
 
                 if (id != null && !id.isEmpty() && triggerTime > System.currentTimeMillis()) {
-                    AlarmScheduler.scheduleAlarm(context, id, triggerTime, label, sound, days);
+                    File existingFile = getPhotoFile(context, id);
+                    String initialPhotoPath = (!photoUrl.trim().isEmpty() && existingFile.exists())
+                        ? existingFile.getAbsolutePath()
+                        : "";
+                    AlarmScheduler.scheduleAlarm(context, id, triggerTime, label, sound, days, initialPhotoPath);
+                    cachePhotoAsync(context, id, photoUrl);
                     scheduledCount++;
                 }
             }

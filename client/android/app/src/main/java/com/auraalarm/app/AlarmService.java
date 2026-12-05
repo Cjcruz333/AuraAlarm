@@ -44,6 +44,7 @@ public class AlarmService extends Service {
     private String currentAlarmId = "";
     private String currentLabel = "Wake-Up Call";
     private String currentSound = "alarm_chime";
+    private String currentPhotoPath = "";
 
     @Override
     public void onCreate() {
@@ -66,6 +67,12 @@ public class AlarmService extends Service {
             if (intent.hasExtra("sound") && intent.getStringExtra("sound") != null) {
                 currentSound = intent.getStringExtra("sound");
             }
+            String extraPhoto = intent.getStringExtra("photoPath");
+            if (extraPhoto != null && !extraPhoto.isEmpty()) {
+                currentPhotoPath = extraPhoto;
+            } else {
+                currentPhotoPath = AlarmStorage.findPhotoPath(this, currentAlarmId);
+            }
             startAlarmRinging();
         } else if (ACTION_DISMISS.equals(action)) {
             dismissAlarm();
@@ -85,6 +92,7 @@ public class AlarmService extends Service {
         fullScreenIntent.putExtra("alarmId", currentAlarmId);
         fullScreenIntent.putExtra("label", currentLabel);
         fullScreenIntent.putExtra("sound", currentSound);
+        fullScreenIntent.putExtra("photoPath", currentPhotoPath);
         fullScreenIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
 
         PendingIntent fullScreenPendingIntent = PendingIntent.getActivity(
@@ -271,7 +279,8 @@ public class AlarmService extends Service {
             snoozeTime,
             currentLabel + " (Snoozed)",
             currentSound,
-            ""
+            "",
+            currentPhotoPath
         );
 
         Intent closeIntent = new Intent(ACTION_STOP_ALARM_SCREEN);

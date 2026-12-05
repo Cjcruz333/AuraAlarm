@@ -196,40 +196,40 @@ export const Navbar = ({
       <header className="sticky top-0 z-40 w-full border-b border-slate-800/80 app-top-bar app-chrome">
         <div className="max-w-3xl mx-auto px-4">
           <div className="flex items-center justify-between gap-2 min-h-[64px] py-2 w-full min-w-0">
-            {/* Left: Current Screen Title + 2-Line Subtitle */}
-            <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
+            {/* Left: Current Screen Title + Full Greeting & Date/Time */}
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <img
                 src="/icons/icon.svg"
                 alt="AuraAlarm"
                 className="w-8 h-8 rounded-xl shrink-0 shadow-sm shadow-indigo-500/20"
               />
-              <div className="min-w-0 flex-1 overflow-hidden">
-                <h1 className="app-title-text text-white truncate">
+              <div className="min-w-0 flex-1">
+                <h1 className="app-title-text text-white">
                   {screenTitle}
                 </h1>
                 <p
-                  className="flex items-center gap-1 text-xs leading-4 text-slate-200 font-medium min-w-0 max-w-full whitespace-nowrap overflow-hidden"
+                  className="flex flex-wrap items-baseline gap-x-1 text-xs leading-tight text-slate-200 font-medium"
                   title={appSubtitle}
                 >
                   {user ? (
                     <>
-                      <span className="shrink-0">{greeting},</span>
-                      <span className="truncate min-w-0">{shortName}</span>
+                      <span>{greeting},</span>
+                      <span className="break-words">{shortName}</span>
                     </>
                   ) : (
-                    <span className="shrink-0">{greeting}</span>
+                    <span>{greeting}</span>
                   )}
                 </p>
-                <p className="flex items-center gap-1 text-[11px] sm:text-xs leading-4 text-slate-300 font-medium min-w-0 max-w-full whitespace-nowrap overflow-hidden">
-                  <span className="truncate min-w-0">{formattedDate}</span>
-                  <span className="shrink-0" aria-hidden="true">•</span>
-                  <span className="shrink-0 text-slate-200 font-semibold tabular-nums">{formattedTime}</span>
+                <p className="flex flex-wrap items-center gap-x-1 text-[11px] sm:text-xs leading-tight text-slate-300 font-medium mt-0.5">
+                  <span>{formattedDate}</span>
+                  <span aria-hidden="true">•</span>
+                  <span className="text-slate-200 font-semibold tabular-nums whitespace-nowrap">{formattedTime}</span>
                 </p>
               </div>
             </div>
 
             {/* Right: ONLY VIP/Trial button + Avatar button (44px+ tap targets) */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -237,7 +237,7 @@ export const Navbar = ({
                   onOpenUpgrade();
                 }}
                 aria-label="Membership and VIP"
-                className={`min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-2.5 rounded-xl text-xs font-extrabold border transition-transform ${
+                className={`min-h-[44px] min-w-[44px] flex items-center justify-center gap-1 px-2 rounded-xl text-xs font-extrabold border transition-transform ${
                   user?.isPro
                     ? 'bg-amber-500/20 border-amber-400/60 text-amber-300'
                     : isTrialActive
@@ -293,28 +293,28 @@ export const Navbar = ({
               alt="AuraAlarm"
               className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl shadow-lg shadow-indigo-500/20 shrink-0"
             />
-            <div className="min-w-0 flex-1 overflow-hidden">
+            <div className="min-w-0 flex-1">
               <span className="block text-[15px] leading-5 sm:text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent whitespace-nowrap">
                 AuraAlarm
               </span>
-              {/* Phone (< 640px): Line 1 = Greeting (never truncated) + name (ellipsis if long), Line 2 = Date • Live Clock */}
+              {/* Phone (< 640px): Full Greeting + name, Full Date • Live Clock */}
               <p
-                className="flex sm:hidden items-center gap-1 text-[11px] leading-4 text-slate-100 font-semibold min-w-0 max-w-full whitespace-nowrap overflow-hidden"
+                className="flex sm:hidden flex-wrap items-baseline gap-x-1 text-[11px] leading-tight text-slate-100 font-semibold"
                 title={appSubtitle}
               >
                 {user ? (
                   <>
-                    <span className="shrink-0 whitespace-nowrap">{greeting},</span>
-                    <span className="truncate min-w-0">{shortName}</span>
+                    <span>{greeting},</span>
+                    <span className="break-words">{shortName}</span>
                   </>
                 ) : (
-                  <span className="shrink-0 whitespace-nowrap">{greeting}</span>
+                  <span>{greeting}</span>
                 )}
               </p>
-              <p className="flex sm:hidden items-center gap-1 text-[11px] leading-4 text-slate-300 font-medium min-w-0 max-w-full whitespace-nowrap overflow-hidden">
-                <span className="truncate min-w-0">{formattedDate}</span>
-                <span className="shrink-0" aria-hidden="true">•</span>
-                <span className="shrink-0 text-slate-200 font-semibold tabular-nums">{formattedTime}</span>
+              <p className="flex sm:hidden flex-wrap items-center gap-x-1 text-[11px] leading-tight text-slate-300 font-medium mt-0.5">
+                <span>{formattedDate}</span>
+                <span aria-hidden="true">•</span>
+                <span className="text-slate-200 font-semibold tabular-nums whitespace-nowrap">{formattedTime}</span>
               </p>
 
               {/* Tablet/Desktop (>= 640px): Single-line Date • Greeting, Name • Live Clock */}

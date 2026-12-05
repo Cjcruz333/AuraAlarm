@@ -77,7 +77,10 @@ export const AlarmProvider = ({ children }) => {
     const status = await notificationService.requestPermission();
     setNotificationPermission(status);
     if (status === 'granted') {
-      notificationService.syncAlarmsToDevice(alarms);
+      notificationService.syncAlarmsToDevice(alarms, {
+        isPremium: hasPremiumAccess(user),
+        defaultLovedOnePhotoUrl: user?.lovedOne?.photoUrl || ''
+      });
       showMilestoneToast('🔔 Phone alarm alerts & reminders enabled!');
     }
     return status;
@@ -192,10 +195,13 @@ export const AlarmProvider = ({ children }) => {
     }
   }, [user?.id, user?.isPro, user?.subscriptionStatus, user?.proPlan, user?.proExpiresAt, user?.trialEndsAt]);
 
-  // Sync active alarms and reminders to phone/device whenever alarms or permission change
+  // Sync active alarms and reminders to phone/device whenever alarms, plan, or permission change
   useEffect(() => {
-    notificationService.syncAlarmsToDevice(alarms);
-  }, [alarms, notificationPermission]);
+    notificationService.syncAlarmsToDevice(alarms, {
+      isPremium: hasPremiumAccess(user),
+      defaultLovedOnePhotoUrl: user?.lovedOne?.photoUrl || ''
+    });
+  }, [alarms, notificationPermission, user?.id, user?.isPro, user?.subscriptionStatus, user?.proPlan, user?.proExpiresAt, user?.trialEndsAt, user?.lovedOne?.photoUrl]);
 
   const loadAlarms = async () => {
     setAlarmsLoading(true);

@@ -17,14 +17,20 @@ public class AlarmScheduler {
     }
 
     public static void scheduleAlarm(Context context, String alarmId, long triggerTimeMs, String label, String sound, String days) {
+        scheduleAlarm(context, alarmId, triggerTimeMs, label, sound, days, "");
+    }
+
+    public static void scheduleAlarm(Context context, String alarmId, long triggerTimeMs, String label, String sound, String days, String photoPath) {
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager == null) {
             Log.e(TAG, "AlarmManager not available");
             return;
         }
 
+        String safePhotoPath = photoPath != null ? photoPath : "";
+
         // Save alarm to storage for reboots / state restoration
-        AlarmStorage.saveAlarm(context, new AlarmStorage.StoredAlarm(alarmId, triggerTimeMs, label, sound, days, true));
+        AlarmStorage.saveAlarm(context, new AlarmStorage.StoredAlarm(alarmId, triggerTimeMs, label, sound, days, safePhotoPath, true));
 
         // Create firing PendingIntent for AlarmReceiver
         Intent fireIntent = new Intent(context, AlarmReceiver.class);
@@ -32,6 +38,7 @@ public class AlarmScheduler {
         fireIntent.putExtra("alarmId", alarmId);
         fireIntent.putExtra("label", label);
         fireIntent.putExtra("sound", sound);
+        fireIntent.putExtra("photoPath", safePhotoPath);
         fireIntent.putExtra("triggerTime", triggerTimeMs);
 
         int requestCode = getRequestCode(alarmId);
@@ -108,7 +115,7 @@ public class AlarmScheduler {
             while (trigger <= now) {
                 trigger += 24 * 60 * 60 * 1000L;
             }
-            scheduleAlarm(context, a.id, trigger, a.label, a.sound, a.days);
+            scheduleAlarm(context, a.id, trigger, a.label, a.sound, a.days, a.photoPath);
         }
     }
 }

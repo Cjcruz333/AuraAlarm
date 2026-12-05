@@ -27,14 +27,28 @@
             android:letterSpacing="0.15" />
     </LinearLayout>
 
-    <!-- Center Clock and Alarm Label Section -->
+    <!-- Center Clock, Picture and Alarm Label Section -->
     <LinearLayout
         android:id="@+id/center_content"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_centerInParent="true"
+        android:layout_below="@id/top_header"
+        android:layout_above="@id/bottom_buttons"
         android:gravity="center"
         android:orientation="vertical">
+
+        <!-- Alarm Picture (Default aura art, or loved-one/custom photo when unlocked & permitted) -->
+        <ImageView
+            android:id="@+id/alarm_photo"
+            android:layout_width="136dp"
+            android:layout_height="136dp"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_alarm_photo_frame"
+            android:clipToOutline="true"
+            android:contentDescription="Alarm picture"
+            android:padding="2dp"
+            android:scaleType="centerCrop"
+            android:src="@drawable/alarm_default_art" />
 
         <!-- Glowing Alarm Label -->
         <TextView
@@ -89,10 +103,11 @@
 
     <!-- Bottom Buttons: Snooze and Dismiss -->
     <LinearLayout
+        android:id="@+id/bottom_buttons"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
-        android:layout_marginBottom="48dp"
+        android:layout_marginBottom="40dp"
         android:orientation="vertical">
 
         <!-- Dismiss Button -->
