@@ -119,9 +119,9 @@ export const toggleGuestAlarm = (id) => {
   return saveGuestAlarms(next);
 };
 
-export const deleteGuestAlarm = (id) => {
-  const existing = loadGuestAlarms();
-  return saveGuestAlarms(existing.filter((a) => a.id !== id));
+export const deleteGuestAlarm = () => {
+  // Guests cannot delete alarms; return existing guest alarms unchanged.
+  return loadGuestAlarms();
 };
 
 export const getImportableGuestAlarms = () => {

@@ -53,8 +53,7 @@ import { forceReleaseScrollLock, reconcileScrollLock } from './utils/scrollLock.
 import {
   createGuestAlarm,
   updateGuestAlarm,
-  toggleGuestAlarm,
-  deleteGuestAlarm
+  toggleGuestAlarm
 } from './utils/guestStorage.js';
 import {
   hasPremiumAccess,
@@ -175,6 +174,7 @@ export default function App() {
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState(() => (resetToken ? 'reset' : (verifyEmailToken ? 'verify' : 'login')));
   const [authPromptMessage, setAuthPromptMessage] = useState('');
+  const [guestDeleteNotice, setGuestDeleteNotice] = useState(false);
   const [dismissedBanners, setDismissedBanners] = useState(readDismissedBanners);
 
   const dismissBanner = (bannerKey) => {
@@ -536,11 +536,11 @@ export default function App() {
   };
 
   const handleDeleteAlarm = async (id) => {
-    if (!confirm('Are you sure you want to delete this alarm?')) return;
     if (!user) {
-      setAlarms(deleteGuestAlarm(id));
+      setGuestDeleteNotice(true);
       return;
     }
+    if (!confirm('Are you sure you want to delete this alarm?')) return;
     try {
       await api.deleteAlarm(id);
       loadAlarms();
@@ -718,6 +718,37 @@ export default function App() {
                 className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Guest Delete Prompt Banner */}
+      {guestDeleteNotice && !user && (
+        <div role="status" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full animate-fadeIn">
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-indigo-950/85 border border-indigo-500/40 text-indigo-100 text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-3 shadow-xl">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <AlertCircle className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>{t('Sign in with a free account to delete alarms.')}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 ml-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  setGuestDeleteNotice(false);
+                  openAuth('login', 'Sign in with a free account to delete alarms.');
+                }}
+                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-colors"
+              >
+                {t('Sign in')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuestDeleteNotice(false)}
+                className="text-xs text-indigo-300 hover:text-white underline px-1.5 py-1"
+              >
+                {t('Dismiss')}
               </button>
             </div>
           </div>

@@ -1,13 +1,16 @@
 import React from 'react';
-import { Volume2, Heart, Play, Edit3, Trash2, Globe, Clock, Sun, Moon } from 'lucide-react';
+import { Volume2, Heart, Play, Edit3, Trash2, Lock, Globe, Clock, Sun, Moon } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { notificationService } from '../services/notificationService.js';
 import { triggerHaptic, useAppMode } from '../utils/appMode.js';
 
 const FULL_DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleAmPm }) => {
+export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleAmPm, isGuest: isGuestProp }) => {
   const { t, formatTime } = useSettings();
+  const auth = useAuth();
+  const isGuest = isGuestProp !== undefined ? isGuestProp : !auth?.user;
   const isAppMode = useAppMode();
   const allDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -193,17 +196,23 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
               <Edit3 className="w-3.5 h-3.5" />
             </button>
 
-            {/* Delete */}
+            {/* Delete (locked for guests) */}
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(10);
                 onDelete(alarm.id);
               }}
-              className={`${isAppMode ? 'min-w-[40px] min-h-[40px] flex items-center justify-center' : 'p-2'} rounded-xl bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 transition-colors`}
-              title={t('Delete Alarm')}
+              aria-disabled={isGuest ? 'true' : undefined}
+              aria-label={t(isGuest ? 'Sign in with a free account to delete alarms.' : 'Delete Alarm')}
+              className={`${isAppMode ? 'min-w-[40px] min-h-[40px] flex items-center justify-center' : 'p-2'} rounded-xl transition-colors ${
+                isGuest
+                  ? 'bg-slate-800/60 text-slate-500 hover:text-amber-300 border border-slate-700/60'
+                  : 'bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400'
+              }`}
+              title={t(isGuest ? 'Sign in with a free account to delete alarms.' : 'Delete Alarm')}
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              {isGuest ? <Lock className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
             </button>
           </div>
 
