@@ -549,6 +549,13 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                       okeke12347@gmail.com
                     </a>.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById('aura-submit-proof-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-rose-200 hover:text-white underline"
+                  >
+                    Resubmit payment proof
+                  </button>
                 </div>
               </div>
             )}
@@ -875,7 +882,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                   </div>
 
                   {/* MANDATORY PROOF OF PAYMENT SUBMISSION FORM */}
-                  <div className="p-4 rounded-2xl bg-slate-950 border-2 border-indigo-500/40 space-y-3.5">
+                  <div id="aura-submit-proof-section" className="p-4 rounded-2xl bg-slate-950 border-2 border-indigo-500/40 space-y-3.5">
                     <div className="flex items-center gap-2 text-indigo-300 font-bold text-xs pb-1 border-b border-slate-800">
                       <ShieldAlert className="w-4 h-4 text-amber-400" />
                       <span>Submit Proof of Payment (Required for Verification)</span>

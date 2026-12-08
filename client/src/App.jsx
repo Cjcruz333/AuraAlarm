@@ -81,7 +81,22 @@ const getVerifyEmailTokenFromHash = () => {
 };
 
 const DISMISSED_BANNERS_KEY = 'aura_dismissed_banners_v1';
+const DISMISSED_REJECTION_KEY = 'aura_dismissed_rejection_v1';
 const BANNER_DISMISS_MS = 24 * 60 * 60 * 1000;
+
+const readDismissedRejection = () => {
+  try {
+    const raw = localStorage.getItem(DISMISSED_REJECTION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && typeof parsed.userId === 'string') {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
 
 const readDismissedBanners = () => {
   try {
@@ -176,8 +191,30 @@ export default function App() {
   const [authPromptMessage, setAuthPromptMessage] = useState('');
   const [guestDeleteNotice, setGuestDeleteNotice] = useState(false);
   const [dismissedBanners, setDismissedBanners] = useState(readDismissedBanners);
+  const [dismissedRejection, setDismissedRejection] = useState(readDismissedRejection);
+
+  // Clear stored rejection dismissal once the user's status leaves 'rejected' (resubmitted, approved, Pro, or lifetime)
+  useEffect(() => {
+    if (!user?.id) return;
+    if (user.subscriptionStatus !== 'rejected' || isPremium) {
+      if (dismissedRejection && dismissedRejection.userId === user.id) {
+        setDismissedRejection(null);
+        try {
+          localStorage.removeItem(DISMISSED_REJECTION_KEY);
+        } catch {}
+      }
+    }
+  }, [user?.id, user?.subscriptionStatus, isPremium, dismissedRejection]);
 
   const dismissBanner = (bannerKey) => {
+    if (bannerKey === 'payment_rejected' && user?.id) {
+      const record = { userId: user.id, dismissedAt: Date.now() };
+      setDismissedRejection(record);
+      try {
+        localStorage.setItem(DISMISSED_REJECTION_KEY, JSON.stringify(record));
+      } catch {}
+      return;
+    }
     const next = { ...readDismissedBanners(), [bannerKey]: Date.now() + BANNER_DISMISS_MS };
     setDismissedBanners(next);
     try {
@@ -187,9 +224,8 @@ export default function App() {
 
   const resurfaceBillingBanners = () => {
     setDismissedBanners((prev) => {
-      if (!prev.payment_rejected && !prev.trial_ended) return prev;
+      if (!prev.trial_ended) return prev;
       const next = { ...prev };
-      delete next.payment_rejected;
       delete next.trial_ended;
       try {
         localStorage.setItem(DISMISSED_BANNERS_KEY, JSON.stringify(next));
@@ -581,7 +617,13 @@ export default function App() {
   const activeStatusBanner = (() => {
     const candidates = [];
 
-    if (user?.subscriptionStatus === 'rejected') {
+    const isRejectionDismissed = Boolean(
+      user?.id &&
+      dismissedRejection &&
+      dismissedRejection.userId === user.id
+    );
+
+    if (user?.subscriptionStatus === 'rejected' && !isPremium && !isRejectionDismissed) {
       candidates.push({
         key: 'payment_rejected',
         tone: 'error',

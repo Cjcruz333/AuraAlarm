@@ -458,6 +458,18 @@ export const Navbar = ({
                       </div>
                     </div>
 
+                    {user?.subscriptionStatus === 'rejected' && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { onOpenUpgrade(); setIsAccountDropdownOpen(false); }}
+                        className="w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs font-bold text-rose-200 bg-rose-950/45 border border-rose-500/35 hover:bg-rose-950/65 transition-colors mb-1"
+                      >
+                        <span>Resubmit payment proof</span>
+                        <ChevronRight className="w-4 h-4 text-rose-300 shrink-0" />
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       role="menuitem"

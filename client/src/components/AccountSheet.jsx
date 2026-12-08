@@ -147,6 +147,21 @@ export const AccountSheet = ({
           <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
         </button>
 
+        {user?.subscriptionStatus === 'rejected' && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(10);
+              onClose();
+              onOpenUpgrade();
+            }}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-rose-950/45 border border-rose-500/35 text-left text-xs font-bold text-rose-200 hover:bg-rose-950/65 transition-colors flex items-center justify-between"
+          >
+            <span>Resubmit payment proof</span>
+            <ChevronRight className="w-4 h-4 text-rose-300 shrink-0" />
+          </button>
+        )}
+
         {/* Daily Wake Streak */}
         <button
           type="button"
