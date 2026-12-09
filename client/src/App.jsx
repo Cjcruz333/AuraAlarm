@@ -52,7 +52,6 @@ import { getLocalGreeting } from './utils/greeting.js';
 import { forceReleaseScrollLock, reconcileScrollLock } from './utils/scrollLock.js';
 import {
   createGuestAlarm,
-  updateGuestAlarm,
   toggleGuestAlarm
 } from './utils/guestStorage.js';
 import {
@@ -189,7 +188,7 @@ export default function App() {
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState(() => (resetToken ? 'reset' : (verifyEmailToken ? 'verify' : 'login')));
   const [authPromptMessage, setAuthPromptMessage] = useState('');
-  const [guestDeleteNotice, setGuestDeleteNotice] = useState(false);
+  const [guestActionNotice, setGuestActionNotice] = useState('');
   const [dismissedBanners, setDismissedBanners] = useState(readDismissedBanners);
   const [dismissedRejection, setDismissedRejection] = useState(readDismissedRejection);
 
@@ -470,6 +469,10 @@ export default function App() {
 
   const handleOpenEditAlarm = (alarm) => {
     audioEngine.unlockAudio();
+    if (!user) {
+      setGuestActionNotice('edit');
+      return;
+    }
     setAlarmToEdit(alarm);
     setIsEditModalOpen(true);
   };
@@ -491,7 +494,7 @@ export default function App() {
     if (!user) {
       try {
         if (alarmData.id) {
-          setAlarms(updateGuestAlarm(alarmData.id, alarmData));
+          setGuestActionNotice('edit');
         } else {
           setAlarms(createGuestAlarm(alarmData));
           trackAlarmCreated();
@@ -551,6 +554,10 @@ export default function App() {
   };
 
   const handleToggleAmPm = async (id) => {
+    if (!user) {
+      setGuestActionNotice('edit');
+      return;
+    }
     const target = alarms.find(a => a.id === id);
     if (!target || !target.time) return;
     const [hStr, mStr] = String(target.time).split(':');
@@ -559,10 +566,6 @@ export default function App() {
     // Flip by 12 hours: e.g. 01:57 -> 13:57, 13:57 -> 01:57
     h = (h + 12) % 24;
     const newTime = `${String(h).padStart(2, '0')}:${mStr || '00'}`;
-    if (!user) {
-      setAlarms(updateGuestAlarm(id, { ...target, time: newTime }));
-      return;
-    }
     try {
       await api.updateAlarm(id, { time: newTime });
       loadAlarms();
@@ -573,7 +576,7 @@ export default function App() {
 
   const handleDeleteAlarm = async (id) => {
     if (!user) {
-      setGuestDeleteNotice(true);
+      setGuestActionNotice('delete');
       return;
     }
     if (!confirm('Are you sure you want to delete this alarm?')) return;
@@ -766,20 +769,29 @@ export default function App() {
         </div>
       )}
 
-      {/* Guest Delete Prompt Banner */}
-      {guestDeleteNotice && !user && (
+      {/* Guest Edit / Delete Prompt Banner */}
+      {guestActionNotice && !user && (
         <div role="status" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full animate-fadeIn">
           <div className="p-3.5 sm:p-4 rounded-2xl bg-indigo-950/85 border border-indigo-500/40 text-indigo-100 text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-3 shadow-xl">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <AlertCircle className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>{t('Sign in with a free account to delete alarms.')}</span>
+              <span>
+                {t(
+                  guestActionNotice === 'edit'
+                    ? 'Sign in with a free account to edit alarms.'
+                    : 'Sign in with a free account to delete alarms.'
+                )}
+              </span>
             </div>
             <div className="flex items-center gap-2 shrink-0 ml-auto">
               <button
                 type="button"
                 onClick={() => {
-                  setGuestDeleteNotice(false);
-                  openAuth('login', 'Sign in with a free account to delete alarms.');
+                  const msg = guestActionNotice === 'edit'
+                    ? 'Sign in with a free account to edit alarms.'
+                    : 'Sign in with a free account to delete alarms.';
+                  setGuestActionNotice('');
+                  openAuth('login', msg);
                 }}
                 className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-colors"
               >
@@ -787,7 +799,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setGuestDeleteNotice(false)}
+                onClick={() => setGuestActionNotice('')}
                 className="text-xs text-indigo-300 hover:text-white underline px-1.5 py-1"
               >
                 {t('Dismiss')}

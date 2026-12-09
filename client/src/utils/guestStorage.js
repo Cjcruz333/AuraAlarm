@@ -84,22 +84,9 @@ export const createGuestAlarm = (alarmData) => {
   return saveGuestAlarms([...existing, newAlarm]);
 };
 
-export const updateGuestAlarm = (id, alarmData) => {
-  const existing = loadGuestAlarms();
-  const target = existing.find(a => a.id === id);
-  const wantsActive = alarmData.active !== undefined ? Boolean(alarmData.active) : Boolean(target?.active);
-  if (wantsActive && target && !target.active) {
-    const otherActiveCount = existing.filter(a => a.id !== id && a.active).length;
-    if (otherActiveCount >= FREE_MAX_ACTIVE_ALARMS) {
-      const err = new Error(`Free plan allows up to ${FREE_MAX_ACTIVE_ALARMS} active alarms. Turn one off or start your 7-day trial.`);
-      err.code = 'FREE_PLAN_ALARM_LIMIT';
-      throw err;
-    }
-  }
-  const next = existing.map((a) =>
-    a.id === id ? { ...a, ...sanitizeFreeGuestAlarm(alarmData), id, isDefaultSample: false } : a
-  );
-  return saveGuestAlarms(next);
+export const updateGuestAlarm = () => {
+  // Guests cannot edit existing alarms; return existing guest alarms unchanged.
+  return loadGuestAlarms();
 };
 
 export const toggleGuestAlarm = (id) => {

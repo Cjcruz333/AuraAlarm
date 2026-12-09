@@ -62,7 +62,7 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
               {formatTime(alarm.time)}
             </span>
 
-            {/* Quick 1-Click AM / PM Switcher Button */}
+            {/* Quick 1-Click AM / PM Switcher Button (locked for guests) */}
             {onToggleAmPm && (
               <button
                 type="button"
@@ -71,16 +71,22 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
                   triggerHaptic(10);
                   onToggleAmPm(alarm.id);
                 }}
+                aria-disabled={isGuest ? 'true' : undefined}
+                aria-label={t(isGuest ? 'Sign in with a free account to edit alarms.' : 'Switch AM/PM')}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-extrabold rounded-lg transition-all border shadow-sm ${
-                  isPM
-                    ? 'bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 border-indigo-500/40'
-                    : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-500/40'
+                  isGuest
+                    ? 'bg-slate-800/60 text-slate-400 border-slate-700/60 hover:text-amber-300'
+                    : isPM
+                      ? 'bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 border-indigo-500/40'
+                      : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-500/40'
                 }`}
-                title={`Currently ${isPM ? 'PM (Afternoon/Night)' : 'AM (Early Morning)'}. Click to switch to ${isPM ? 'AM' : 'PM'}`}
+                title={isGuest
+                  ? t('Sign in with a free account to edit alarms.')
+                  : `Currently ${isPM ? 'PM (Afternoon/Night)' : 'AM (Early Morning)'}. Click to switch to ${isPM ? 'AM' : 'PM'}`}
               >
-                {isPM ? <Moon className="w-3 h-3 text-indigo-400" /> : <Sun className="w-3 h-3 text-amber-400" />}
+                {isGuest ? <Lock className="w-3 h-3 text-slate-400" /> : (isPM ? <Moon className="w-3 h-3 text-indigo-400" /> : <Sun className="w-3 h-3 text-amber-400" />)}
                 <span>{isPM ? 'PM' : 'AM'}</span>
-                <span className="text-xs font-normal ml-0.5 text-slate-200">⇄ Switch</span>
+                {!isGuest && <span className="text-xs font-normal ml-0.5 text-slate-200">⇄ Switch</span>}
               </button>
             )}
           </div>
@@ -183,17 +189,23 @@ export const AlarmCard = ({ alarm, onToggle, onEdit, onDelete, onTest, onToggleA
               <Play className="w-3.5 h-3.5" />
             </button>
 
-            {/* Edit */}
+            {/* Edit (locked for guests) */}
             <button
               type="button"
               onClick={() => {
                 triggerHaptic(10);
                 onEdit(alarm);
               }}
-              className={`${isAppMode ? 'min-w-[40px] min-h-[40px] flex items-center justify-center' : 'p-2'} rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors`}
-              title={t('Edit Alarm')}
+              aria-disabled={isGuest ? 'true' : undefined}
+              aria-label={t(isGuest ? 'Sign in with a free account to edit alarms.' : 'Edit Alarm')}
+              className={`${isAppMode ? 'min-w-[40px] min-h-[40px] flex items-center justify-center' : 'p-2'} rounded-xl transition-colors ${
+                isGuest
+                  ? 'bg-slate-800/60 text-slate-500 hover:text-amber-300 border border-slate-700/60'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white'
+              }`}
+              title={t(isGuest ? 'Sign in with a free account to edit alarms.' : 'Edit Alarm')}
             >
-              <Edit3 className="w-3.5 h-3.5" />
+              {isGuest ? <Lock className="w-3.5 h-3.5" /> : <Edit3 className="w-3.5 h-3.5" />}
             </button>
 
             {/* Delete (locked for guests) */}
