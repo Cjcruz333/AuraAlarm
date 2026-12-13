@@ -945,6 +945,14 @@ export default function App() {
                         <span>Already have an account? Sign In</span>
                       </button>
                     </div>
+                    <div className="mt-4">
+                      <a
+                        href="/learn/"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-300 hover:text-indigo-200 underline underline-offset-4 transition-colors"
+                      >
+                        <span>Read Sleep &amp; Wake-Up Guides &rarr;</span>
+                      </a>
+                    </div>
                   </div>
 
                   {/* Right Column (~45% on 1024px+): Pure HTML/CSS App Preview Card (decorative only) */}
@@ -1385,7 +1393,9 @@ export default function App() {
               <span className="font-bold text-slate-200">AuraAlarm</span>
               <span>• Next-Gen Alarm, Sleep & Wellness Platform</span>
             </div>
-            <div className="flex items-center gap-3 text-xs">
+            <div className="flex flex-wrap items-center justify-center gap-3 text-xs">
+              <a href="/learn/" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-indigo-400 transition-colors">Guides</a>
+              <span>•</span>
               <a href="/about.html" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-indigo-400 transition-colors">About</a>
               <span>•</span>
               <a href="/contact.html" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-indigo-400 transition-colors">Contact</a>
