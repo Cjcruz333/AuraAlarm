@@ -643,31 +643,97 @@ router.post('/paystack/verify', authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/subscriptions/paystack-webhook
-// Handle Paystack webhook events with HMAC SHA512 signature verification
-router.post('/paystack-webhook', async (req, res) => {
-  try {
-    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
-    if (!paystackSecret) {
-      return res.status(503).json({ error: 'Card payments are not configured.' });
+function constantTimeHexMatch(aHex, bHex) {
+  const aBuf = Buffer.from(String(aHex || '').toLowerCase(), 'utf8');
+  const bBuf = Buffer.from(String(bHex || '').toLowerCase(), 'utf8');
+  return aBuf.length > 0 && aBuf.length === bBuf.length && crypto.timingSafeEqual(aBuf, bBuf);
+}
+
+function verifyPaystackWebhookRequest(req) {
+  const webhookSecret = process.env.PAYSTACK_WEBHOOK_SECRET;
+  const legacySecret = process.env.PAYSTACK_SECRET_KEY;
+  const newHeader = req.headers['paystack-signature'];
+  const oldHeader = req.headers['x-paystack-signature'];
+  const rawBody = req.rawBody;
+
+  if (!webhookSecret && !legacySecret) {
+    return { status: 503, error: 'Card payments are not configured.' };
+  }
+
+  // NEW format: Paystack-Signature: t=<unix seconds>,v1=<key id>:<hex>[,v1=<key id>:<hex>]
+  if (newHeader) {
+    if (!webhookSecret) {
+      return { status: 503, error: 'Paystack webhook signing secret is not configured.' };
+    }
+    if (!rawBody) {
+      return { status: 401, error: 'Missing webhook payload' };
     }
 
-    const signature = req.headers['x-paystack-signature'];
-    const rawBody = req.rawBody;
+    const parts = String(newHeader).split(',').map(p => p.trim()).filter(Boolean);
+    let timestampStr = null;
+    const v1Hexes = [];
 
-    if (!signature || !rawBody) {
-      return res.status(401).json({ error: 'Missing webhook signature' });
+    for (const part of parts) {
+      if (part.startsWith('t=')) {
+        if (timestampStr === null) timestampStr = part.slice(2).trim();
+      } else if (part.startsWith('v1=')) {
+        const val = part.slice(3).trim();
+        const colonIdx = val.indexOf(':');
+        const hex = colonIdx !== -1 ? val.slice(colonIdx + 1).trim() : val;
+        if (hex) v1Hexes.push(hex);
+      }
     }
 
-    const expectedSig = crypto
-      .createHmac('sha512', paystackSecret)
-      .update(rawBody)
+    if (!timestampStr || !/^\d+$/.test(timestampStr) || v1Hexes.length === 0) {
+      return { status: 401, error: 'Invalid Paystack-Signature header' };
+    }
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const tSec = Number(timestampStr);
+    if (!Number.isFinite(tSec) || Math.abs(nowSec - tSec) > 300) {
+      return { status: 401, error: 'Stale webhook timestamp' };
+    }
+
+    const signedPayload = Buffer.concat([Buffer.from(`${timestampStr}.`, 'utf8'), rawBody]);
+    const expectedHex = crypto
+      .createHmac('sha512', webhookSecret)
+      .update(signedPayload)
       .digest('hex');
 
-    const sigBuf = Buffer.from(String(signature), 'utf8');
-    const expBuf = Buffer.from(expectedSig, 'utf8');
-    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-      return res.status(401).json({ error: 'Invalid webhook signature' });
+    const matched = v1Hexes.some(hex => constantTimeHexMatch(hex, expectedHex));
+    if (!matched) {
+      return { status: 401, error: 'Invalid webhook signature' };
+    }
+    return { status: 200 };
+  }
+
+  // OLD fallback: x-paystack-signature verified with PAYSTACK_SECRET_KEY
+  if (!legacySecret) {
+    return { status: 503, error: 'Card payments are not configured.' };
+  }
+  if (!oldHeader || !rawBody) {
+    return { status: 401, error: 'Missing webhook signature' };
+  }
+
+  const expectedLegacy = crypto
+    .createHmac('sha512', legacySecret)
+    .update(rawBody)
+    .digest('hex');
+
+  if (!constantTimeHexMatch(oldHeader, expectedLegacy)) {
+    return { status: 401, error: 'Invalid webhook signature' };
+  }
+
+  return { status: 200 };
+}
+
+// POST /api/subscriptions/paystack-webhook
+// Handle Paystack webhook events with HMAC SHA512 signature verification (new Paystack-Signature & legacy x-paystack-signature)
+router.post('/paystack-webhook', async (req, res) => {
+  try {
+    const verification = verifyPaystackWebhookRequest(req);
+    if (verification.status !== 200) {
+      return res.status(verification.status).json({ error: verification.error });
     }
 
     const event = req.body;

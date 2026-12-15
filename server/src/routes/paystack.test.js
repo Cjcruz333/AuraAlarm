@@ -8,9 +8,15 @@ import { JWT_SECRET } from '../middleware/auth.js';
 import subscriptionRoutes, { SUBSCRIPTION_PLANS, grantCardProSubscription, getPriceInCurrency } from './subscriptions.js';
 
 const TEST_PAYSTACK_SECRET = 'sk_test_unit_test_secret_not_real';
+const TEST_WEBHOOK_SECRET = 'whsec_test_unit_signing_secret_not_real';
 
 function signWebhook(bodyString, secret = TEST_PAYSTACK_SECRET) {
   return crypto.createHmac('sha512', secret).update(bodyString).digest('hex');
+}
+
+function signNewWebhook(bodyString, timestampSec, secret = TEST_WEBHOOK_SECRET, keyId = 'key_1') {
+  const hex = crypto.createHmac('sha512', secret).update(`${timestampSec}.${bodyString}`).digest('hex');
+  return `t=${timestampSec},v1=${keyId}:${hex}`;
 }
 
 function makeToken(user) {
@@ -21,9 +27,11 @@ const withPaystackServer = async (fn) => {
   const originalData = JSON.parse(JSON.stringify(db.data));
   const originalSave = db.save.bind(db);
   const originalSecret = process.env.PAYSTACK_SECRET_KEY;
+  const originalWebhookSecret = process.env.PAYSTACK_WEBHOOK_SECRET;
   const originalFetch = global.fetch;
 
   process.env.PAYSTACK_SECRET_KEY = TEST_PAYSTACK_SECRET;
+  delete process.env.PAYSTACK_WEBHOOK_SECRET;
   db.save = () => {};
   db.data = {
     users: [],
@@ -64,6 +72,8 @@ const withPaystackServer = async (fn) => {
     global.fetch = originalFetch;
     if (originalSecret === undefined) delete process.env.PAYSTACK_SECRET_KEY;
     else process.env.PAYSTACK_SECRET_KEY = originalSecret;
+    if (originalWebhookSecret === undefined) delete process.env.PAYSTACK_WEBHOOK_SECRET;
+    else process.env.PAYSTACK_WEBHOOK_SECRET = originalWebhookSecret;
     await new Promise((resolve) => server.close(resolve));
     db.data = originalData;
     db.save = originalSave;
@@ -531,5 +541,115 @@ test('SAFE FAIL: unset PAYSTACK_SECRET_KEY returns 503 not configured without af
     });
     assert.equal(proofRes.status, 200);
     assert.equal((await proofRes.json()).status, 'pending_verification');
+  });
+});
+
+test('NEW Paystack-Signature webhook: valid, wrong secret, stale timestamp, tampered body, rotation (two v1), no header, nothing configured', async () => {
+  await withPaystackServer(async ({ baseUrl }) => {
+    process.env.PAYSTACK_WEBHOOK_SECRET = TEST_WEBHOOK_SECRET;
+    const nowSec = Math.floor(Date.now() / 1000);
+
+    const makeEvent = (id, ref) => JSON.stringify({
+      event: 'charge.success',
+      data: {
+        reference: ref,
+        status: 'success',
+        amount: 580000,
+        currency: 'NGN',
+        metadata: { userId: id, planId: 'pro_monthly' }
+      }
+    });
+
+    // 1. Valid new signature
+    const u1 = { id: 'nw1', email: 'nw1@example.com', username: 'nw1', isPro: false };
+    db.data.users.push(u1);
+    const body1 = makeEvent(u1.id, 'ref_new_ok');
+    const rValid = await fetch(`${baseUrl}/paystack-webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Paystack-Signature': signNewWebhook(body1, nowSec)
+      },
+      body: body1
+    });
+    assert.equal(rValid.status, 200);
+    assert.equal(db.findOne('users', u => u.id === u1.id).isPro, true);
+
+    // 2. Wrong secret
+    const u2 = { id: 'nw2', email: 'nw2@example.com', username: 'nw2', isPro: false };
+    db.data.users.push(u2);
+    const body2 = makeEvent(u2.id, 'ref_new_wrong');
+    const rWrong = await fetch(`${baseUrl}/paystack-webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Paystack-Signature': signNewWebhook(body2, nowSec, 'whsec_wrong_secret')
+      },
+      body: body2
+    });
+    assert.equal(rWrong.status, 401);
+    assert.equal(db.findOne('users', u => u.id === u2.id).isPro, false);
+
+    // 3. Stale timestamp (> 300s old)
+    const staleSec = nowSec - 305;
+    const rStale = await fetch(`${baseUrl}/paystack-webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Paystack-Signature': signNewWebhook(body2, staleSec)
+      },
+      body: body2
+    });
+    assert.equal(rStale.status, 401);
+    assert.equal(db.findOne('users', u => u.id === u2.id).isPro, false);
+
+    // 4. Tampered body
+    const tamperedBody = body2.replace('580000', '100');
+    const rTampered = await fetch(`${baseUrl}/paystack-webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Paystack-Signature': signNewWebhook(body2, nowSec)
+      },
+      body: tamperedBody
+    });
+    assert.equal(rTampered.status, 401);
+    assert.equal(db.findOne('users', u => u.id === u2.id).isPro, false);
+
+    // 5. Two v1 entries during key rotation (first old/non-matching, second valid)
+    const u3 = { id: 'nw3', email: 'nw3@example.com', username: 'nw3', isPro: false };
+    db.data.users.push(u3);
+    const body3 = makeEvent(u3.id, 'ref_new_rot');
+    const badHex = crypto.createHmac('sha512', 'whsec_old_rotated').update(`${nowSec}.${body3}`).digest('hex');
+    const goodHex = crypto.createHmac('sha512', TEST_WEBHOOK_SECRET).update(`${nowSec}.${body3}`).digest('hex');
+    const rRot = await fetch(`${baseUrl}/paystack-webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Paystack-Signature': `t=${nowSec},v1=old_id:${badHex},v1=new_id:${goodHex}`
+      },
+      body: body3
+    });
+    assert.equal(rRot.status, 200);
+    assert.equal(db.findOne('users', u => u.id === u3.id).isPro, true);
+
+    // 6. No signature header at all
+    const rNone = await fetch(`${baseUrl}/paystack-webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body2
+    });
+    assert.equal(rNone.status, 401);
+
+    // 7. Nothing configured (neither PAYSTACK_WEBHOOK_SECRET nor PAYSTACK_SECRET_KEY)
+    delete process.env.PAYSTACK_WEBHOOK_SECRET;
+    delete process.env.PAYSTACK_SECRET_KEY;
+    const rUnconf = await fetch(`${baseUrl}/paystack-webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body2
+    });
+    assert.equal(rUnconf.status, 503);
+    assert.match((await rUnconf.json()).error, /not configured/i);
   });
 });
