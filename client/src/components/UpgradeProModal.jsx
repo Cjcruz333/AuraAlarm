@@ -29,6 +29,7 @@ import { useAppMode } from '../utils/appMode.js';
 
 export const VIP_HOME_STARTING_LABEL = 'From $3.99 / ₦5,800';
 const SHOW_LEGACY_PAYMENT_TABS = false;
+const SHOW_CARD_CHECKOUT = false;
 
 // Supported worldwide currencies and rates
 const CURRENCIES = {
@@ -698,7 +699,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               </div>
 
               {/* Method Tabs */}
-              <div className={`grid gap-2 ${SHOW_LEGACY_PAYMENT_TABS ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`}>
+              <div className={`grid gap-2 ${SHOW_LEGACY_PAYMENT_TABS ? 'grid-cols-2 sm:grid-cols-4' : SHOW_CARD_CHECKOUT ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 <button
                   type="button"
                   onClick={() => setPaymentTab('bank')}
@@ -712,18 +713,20 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                   <span>Fidelity Bank & USSD (₦ NGN)</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setPaymentTab('card')}
-                  className={`flex flex-col items-center justify-center p-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
-                    paymentTab === 'card'
-                      ? 'bg-indigo-600/30 text-white border-indigo-500 shadow-md ring-1 ring-indigo-500/50'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <CreditCard className="w-4 h-4 text-indigo-400 mb-1" />
-                  <span>Pay by Card (Paystack)</span>
-                </button>
+                {SHOW_CARD_CHECKOUT && (
+                  <button
+                    type="button"
+                    onClick={() => setPaymentTab('card')}
+                    className={`flex flex-col items-center justify-center p-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
+                      paymentTab === 'card'
+                        ? 'bg-indigo-600/30 text-white border-indigo-500 shadow-md ring-1 ring-indigo-500/50'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <CreditCard className="w-4 h-4 text-indigo-400 mb-1" />
+                    <span>Pay by Card (Paystack)</span>
+                  </button>
+                )}
 
                 {SHOW_LEGACY_PAYMENT_TABS && (
                   <>
@@ -792,7 +795,9 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                         💳 One-time payment — there is no automatic billing or recurring charges.
                       </p>
                       <p className="text-indigo-300">
-                        🌍 Bank transfer works with Nigerian bank accounts. Use Pay by Card if you are outside Nigeria.
+                        🌍 {SHOW_CARD_CHECKOUT
+                          ? 'Bank transfer works with Nigerian bank accounts. Use Pay by Card if you are outside Nigeria.'
+                          : 'Bank transfer works with Nigerian bank accounts. Card payment for international customers is coming soon.'}
                       </p>
                     </div>
                   </div>
@@ -975,7 +980,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               )}
 
               {/* TAB 2: PAYSTACK HOSTED CARD CHECKOUT */}
-              {paymentTab === 'card' && (
+              {SHOW_CARD_CHECKOUT && paymentTab === 'card' && (
                 <div className="space-y-3.5 pt-2">
                   <div className="p-4 rounded-2xl bg-slate-950/90 border border-indigo-500/30 space-y-2.5">
                     <div className="flex items-center justify-between text-xs text-slate-200 font-bold">
@@ -1270,7 +1275,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               </button>
               )}
 
-              {paymentTab === 'card' && (
+              {SHOW_CARD_CHECKOUT && paymentTab === 'card' && (
                 <p className="text-[11px] text-center text-slate-400">
                   Billed in NGN. Your bank converts the amount.
                 </p>
