@@ -126,6 +126,13 @@ export function getPriceInCurrency(baseUSD, currency) {
   return Math.round(raw * 100) / 100;
 }
 
+export const BANK_DETAILS = {
+  bankName: 'Fidelity Bank PLC',
+  accountName: 'CHIEMERIA JOHN OKEKE',
+  accountNumber: '6674010964',
+  supportEmail: 'okeke12347@gmail.com'
+};
+
 // GET /api/subscriptions/plans
 router.get('/plans', (req, res) => {
   const currency = req.query.currency || 'USD';
@@ -141,12 +148,7 @@ router.get('/plans', (req, res) => {
     plans: plansWithCurrency,
     supportedCurrencies: SUPPORTED_CURRENCIES,
     activeCurrency: currency,
-    bankDetails: {
-      bankName: 'Fidelity Bank',
-      accountName: 'OKEKE CHIEMERIA JOHN',
-      accountNumber: '3004543080',
-      supportEmail: 'okeke12347@gmail.com'
-    }
+    bankDetails: BANK_DETAILS
   });
 });
 
@@ -266,7 +268,7 @@ router.post('/submit-proof', authMiddleware, async (req, res) => {
       amount,
       currency,
       paymentMethod: 'fidelity_bank_transfer',
-      settlementAccount: 'Fidelity Bank (OKEKE CHIEMERIA JOHN)',
+      settlementAccount: `${BANK_DETAILS.bankName} (${BANK_DETAILS.accountName})`,
       senderName: senderName.trim(),
       senderBank: senderBank.trim(),
       transactionReference: transactionReference.trim(),

@@ -69,7 +69,12 @@ const POPULAR_BANKS = [
   'Other Bank'
 ];
 
-const FIDELITY_ACCOUNT_NUMBER = '3004543080';
+const DEFAULT_BANK_DETAILS = {
+  bankName: 'Fidelity Bank PLC',
+  accountName: 'CHIEMERIA JOHN OKEKE',
+  accountNumber: '6674010964',
+  supportEmail: 'okeke12347@gmail.com'
+};
 
 export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth }) => {
   const { user, setUser, refreshUser } = useAuth();
@@ -80,7 +85,8 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
   const [selectedPlanId, setSelectedPlanId] = useState('pro_duo');
   const [paymentTab, setPaymentTab] = useState('bank'); // Default to bank transfer
   
-  // Bank details state
+  // Bank details state (server value wins over DEFAULT_BANK_DETAILS)
+  const [bankDetails, setBankDetails] = useState(DEFAULT_BANK_DETAILS);
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [copiedUssd, setCopiedUssd] = useState(false);
   const [copyError, setCopyError] = useState('');
@@ -167,6 +173,20 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
     } catch {
       setCurrency('NGN');
     }
+  }, [isOpen]);
+
+  // Fetch server bankDetails when modal opens (server value wins over DEFAULT_BANK_DETAILS)
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    api.getSubscriptionPlans().then(res => {
+      if (cancelled || !res?.bankDetails) return;
+      setBankDetails(prev => ({
+        ...prev,
+        ...res.bankDetails
+      }));
+    }).catch(() => {});
+    return () => { cancelled = true; };
   }, [isOpen]);
 
   // Check if current user already has a pending payment proof submitted + trial info
@@ -460,7 +480,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">Settlement Account</span>
-                  <span className="text-slate-300">Fidelity Bank (OKEKE CHIEMERIA JOHN)</span>
+                  <span className="text-slate-300">{pendingProof.settlementAccount || `${bankDetails.bankName} (${bankDetails.accountName})`}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">Submitted Date</span>
@@ -817,12 +837,12 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                       <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
                         <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">Bank Name</span>
-                        <strong className="text-white text-sm">Fidelity Bank</strong>
+                        <strong className="text-white text-sm">{bankDetails.bankName}</strong>
                       </div>
 
                       <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
                         <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">Account Name</span>
-                        <strong className="text-amber-300 text-sm">OKEKE CHIEMERIA JOHN</strong>
+                        <strong className="text-amber-300 text-sm">{bankDetails.accountName}</strong>
                       </div>
                     </div>
 
@@ -833,13 +853,13 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                           Account Number
                         </span>
                         <span className="text-xl sm:text-2xl font-extrabold text-amber-400 font-mono tracking-[0.16em] sm:tracking-widest whitespace-nowrap">
-                          {FIDELITY_ACCOUNT_NUMBER}
+                          {bankDetails.accountNumber}
                         </span>
                       </div>
 
                       <button
                         type="button"
-                        onClick={() => copyText(FIDELITY_ACCOUNT_NUMBER, setCopiedAccount)}
+                        onClick={() => copyText(bankDetails.accountNumber, setCopiedAccount)}
                         className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition-all active:scale-95 shrink-0"
                       >
                         {copiedAccount ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
@@ -869,16 +889,27 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                     </div>
 
                     {/* USSD Quick Dial */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-400 pt-1 gap-1">
-                      <span>💡 <strong>Quick USSD:</strong> Dial <code className="text-amber-300 font-mono">*770*{FIDELITY_ACCOUNT_NUMBER}*AMOUNT#</code></span>
-                      <button
-                        type="button"
-                        onClick={() => copyText(`*770*${FIDELITY_ACCOUNT_NUMBER}#`, setCopiedUssd)}
-                        className="text-amber-400 hover:underline flex items-center gap-1 font-semibold text-[11px]"
-                      >
-                        {copiedUssd ? 'USSD Copied!' : 'Copy USSD Code'}
-                      </button>
-                    </div>
+                    {(() => {
+                      const ussdAmount = calculatePrice(currentPlan.baseUSD).replace(/,/g, '');
+                      const ussdCode = `*770*${bankDetails.accountNumber}*${ussdAmount}#`;
+                      return (
+                        <div className="space-y-1.5 pt-1 text-[11px] text-slate-400">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                            <span>💡 <strong>Fidelity Bank customers only:</strong> Dial <code className="text-amber-300 font-mono">{ussdCode}</code></span>
+                            <button
+                              type="button"
+                              onClick={() => copyText(ussdCode, setCopiedUssd)}
+                              className="text-amber-400 hover:underline flex items-center gap-1 font-semibold text-[11px] self-start sm:self-auto"
+                            >
+                              {copiedUssd ? 'USSD Copied!' : 'Copy USSD Code'}
+                            </button>
+                          </div>
+                          <p className="text-slate-400">
+                            Other banks: use your bank&apos;s app or USSD, choose Fidelity Bank, and enter this account number.
+                          </p>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* MANDATORY PROOF OF PAYMENT SUBMISSION FORM */}
@@ -1023,17 +1054,17 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                       <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
                         <span className="text-slate-400 block text-[10px] uppercase font-bold">Beneficiary Name</span>
-                        <strong className="text-white">OKEKE CHIEMERIA JOHN</strong>
+                        <strong className="text-white">{bankDetails.accountName}</strong>
                       </div>
 
                       <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
                         <span className="text-slate-400 block text-[10px] uppercase font-bold">Bank Name</span>
-                        <strong className="text-cyan-300">Fidelity Bank PLC</strong>
+                        <strong className="text-cyan-300">{bankDetails.bankName}</strong>
                       </div>
 
                       <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
                         <span className="text-slate-400 block text-[10px] uppercase font-bold">Account Number</span>
-                        <strong className="text-amber-400 font-mono text-sm">3004543080</strong>
+                        <strong className="text-amber-400 font-mono text-sm">{bankDetails.accountNumber}</strong>
                       </div>
 
                       <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
@@ -1284,7 +1315,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               <div className="flex flex-col sm:flex-row items-center justify-between pt-1 text-[10px] text-slate-400 gap-2">
                 <span className="flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  Manual Verification • Account: OKEKE CHIEMERIA JOHN
+                  Manual Verification • Account: {bankDetails.accountName}
                 </span>
                 
                 {onOpenAdmin && (

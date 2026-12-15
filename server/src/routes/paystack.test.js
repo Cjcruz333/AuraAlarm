@@ -653,3 +653,14 @@ test('NEW Paystack-Signature webhook: valid, wrong secret, stale timestamp, tamp
     assert.match((await rUnconf.json()).error, /not configured/i);
   });
 });
+
+test('GET /api/subscriptions/plans returns updated Fidelity Bank PLC details', async () => {
+  await withPaystackServer(async ({ baseUrl }) => {
+    const res = await fetch(`${baseUrl}/plans`);
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.equal(json.bankDetails.accountNumber, '6674010964');
+    assert.equal(json.bankDetails.bankName, 'Fidelity Bank PLC');
+    assert.equal(json.bankDetails.accountName, 'CHIEMERIA JOHN OKEKE');
+  });
+});
