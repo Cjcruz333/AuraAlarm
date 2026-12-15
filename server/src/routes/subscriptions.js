@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import path from 'path';
@@ -354,13 +355,156 @@ router.post('/submit-proof', authMiddleware, async (req, res) => {
   }
 });
 
-// POST /api/subscriptions/process-card
-// Process ATM card via Paystack verified reference or gateway
-router.post('/process-card', authMiddleware, async (req, res) => {
-  try {
-    const { planId, currency = 'USD', paystackReference } = req.body;
-    const plan = SUBSCRIPTION_PLANS.find(p => p.id === planId);
+// Legacy inline card endpoint disabled in favor of Paystack hosted checkout + webhook
+router.post('/process-card', authMiddleware, (req, res) => {
+  return res.status(410).json({
+    error: 'Legacy card checkout is disabled. Please use Paystack hosted checkout.'
+  });
+});
 
+// Separate helper for card payments that sets the exact same user fields as /admin/approve
+export async function grantCardProSubscription({ user, plan, now = new Date() }) {
+  let expiresAt = null;
+  if (plan.interval === 'month') {
+    const exp = new Date(now);
+    exp.setDate(exp.getDate() + 30);
+    expiresAt = exp.toISOString();
+  } else if (plan.interval === 'year') {
+    const exp = new Date(now);
+    exp.setDate(exp.getDate() + 365);
+    expiresAt = exp.toISOString();
+  }
+
+  const updatedUser = await db.update('users', u => u.id === user.id, {
+    isPro: true,
+    proPlan: plan.id,
+    proPlanName: plan.name,
+    proBadge: plan.badge,
+    proSubscribedAt: now.toISOString(),
+    firstProSubscribedAt: user.firstProSubscribedAt || user.proSubscribedAt || now.toISOString(),
+    proExpiresAt: expiresAt,
+    subscriptionStatus: 'active',
+    pendingPlan: null,
+    pendingReference: null
+  });
+
+  if (updatedUser?.referredBy) {
+    await syncReferralRewards(updatedUser.referredBy);
+  }
+
+  return { updatedUser, expiresAt };
+}
+
+const paystackReferenceLocks = new Map();
+async function withPaystackReferenceLock(reference, fn) {
+  const prev = paystackReferenceLocks.get(reference) || Promise.resolve();
+  const next = prev.catch(() => {}).then(fn);
+  paystackReferenceLocks.set(reference, next);
+  try {
+    return await next;
+  } finally {
+    if (paystackReferenceLocks.get(reference) === next) {
+      paystackReferenceLocks.delete(reference);
+    }
+  }
+}
+
+async function finalizePaystackPayment({ reference, payment, expectedUserId = null }) {
+  const existingTx = db.findOne('transactions', t => t.reference === reference);
+  if (existingTx && existingTx.status === 'approved') {
+    if (expectedUserId && existingTx.userId !== expectedUserId) {
+      return { status: 403, error: 'This payment reference belongs to another account' };
+    }
+    const existingUser = db.findOne('users', u => u.id === existingTx.userId);
+    return {
+      status: 200,
+      alreadyProcessed: true,
+      user: existingUser,
+      transaction: existingTx
+    };
+  }
+
+  const userId = existingTx?.userId || payment?.metadata?.userId;
+  const planId = existingTx?.planId || payment?.metadata?.planId;
+
+  if (!userId || !planId) {
+    return { status: 400, error: 'Missing user or plan metadata for this Paystack reference' };
+  }
+  if (expectedUserId && String(userId) !== String(expectedUserId)) {
+    return { status: 403, error: 'This payment reference belongs to another account' };
+  }
+  if (payment?.metadata?.userId && String(payment.metadata.userId) !== String(userId)) {
+    return { status: 400, error: 'Payment metadata user mismatch' };
+  }
+
+  const plan = SUBSCRIPTION_PLANS.find(p => p.id === planId);
+  if (!plan) {
+    return { status: 400, error: 'Invalid subscription plan' };
+  }
+
+  const user = db.findOne('users', u => u.id === userId);
+  if (!user) {
+    return { status: 404, error: 'User not found' };
+  }
+
+  const expectedAmountNGN = getPriceInCurrency(plan.baseUSD, 'NGN');
+  const expectedKobo = Math.round(expectedAmountNGN * 100);
+  if (
+    payment?.status !== 'success' ||
+    payment?.reference !== reference ||
+    payment?.currency !== 'NGN' ||
+    Number(payment?.amount) !== expectedKobo
+  ) {
+    return {
+      status: 400,
+      error: 'Paystack payment verification failed (status, amount, or currency mismatch)'
+    };
+  }
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+
+  let transaction;
+  if (existingTx) {
+    transaction = await db.update('transactions', t => t.id === existingTx.id, {
+      status: 'approved',
+      verifiedAt: nowIso
+    });
+  } else {
+    transaction = await db.insert('transactions', {
+      id: uuidv4(),
+      reference,
+      userId: user.id,
+      userName: user.name || user.username,
+      userEmail: user.email,
+      planId: plan.id,
+      planName: plan.name,
+      amount: expectedAmountNGN,
+      currency: 'NGN',
+      paymentMethod: 'paystack_hosted_checkout',
+      status: 'approved',
+      verifiedAt: nowIso,
+      createdAt: nowIso
+    });
+  }
+
+  const { updatedUser } = await grantCardProSubscription({ user, plan, now });
+
+  return {
+    status: 200,
+    alreadyProcessed: false,
+    user: updatedUser,
+    plan,
+    transaction
+  };
+}
+
+// POST /api/subscriptions/paystack/initialize
+// Server initializes Paystack hosted checkout using server-side NGN plan price
+router.post('/paystack/initialize', authMiddleware, async (req, res) => {
+  try {
+    const { planId } = req.body;
+    const plan = SUBSCRIPTION_PLANS.find(p => p.id === planId);
     if (!plan) {
       return res.status(400).json({ error: 'Invalid subscription plan' });
     }
@@ -370,85 +514,183 @@ router.post('/process-card', authMiddleware, async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    if (!paystackReference || !['NGN', 'USD'].includes(currency)) {
-      return res.status(400).json({ error: 'A valid Paystack reference and a supported currency are required' });
-    }
-
-    if (db.findOne('transactions', transaction => transaction.reference === paystackReference)) {
-      return res.status(409).json({ error: 'This Paystack payment reference has already been used' });
-    }
-
     const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
     if (!paystackSecret) {
-      return res.status(503).json({ error: 'Card payments are not configured. Please submit a bank transfer proof instead.' });
+      return res.status(503).json({ error: 'Card payments are not configured. Please use bank transfer instead.' });
     }
 
-    const verificationResponse = await fetch(
-      `https://api.paystack.co/transaction/verify/${encodeURIComponent(paystackReference)}`,
-      { headers: { Authorization: `Bearer ${paystackSecret}` } }
-    );
-    const verification = await verificationResponse.json();
-    const payment = verification.data;
-    const expectedAmount = Math.round(getPriceInCurrency(plan.baseUSD, currency) * 100);
-
-    if (
-      !verificationResponse.ok ||
-      !verification.status ||
-      payment?.status !== 'success' ||
-      payment.reference !== paystackReference ||
-      payment.amount !== expectedAmount ||
-      payment.currency !== currency ||
-      payment.customer?.email?.toLowerCase() !== user.email.toLowerCase()
-    ) {
-      return res.status(400).json({ error: 'Paystack could not verify a successful payment for this account and plan' });
-    }
-
-    const now = new Date();
-    let expiresAt = null;
-    if (plan.interval === 'month') {
-      const exp = new Date(now);
-      exp.setDate(exp.getDate() + 30);
-      expiresAt = exp.toISOString();
-    }
-
-    const updatedUser = await db.update('users', u => u.id === req.user.id, {
-      isPro: true,
-      proPlan: plan.id,
-      proPlanName: plan.name,
-      proBadge: plan.badge,
-      proSubscribedAt: now.toISOString(),
-      firstProSubscribedAt: user.firstProSubscribedAt || user.proSubscribedAt || now.toISOString(),
-      proExpiresAt: expiresAt,
-      subscriptionStatus: 'active'
-    });
+    const reference = `aura_${uuidv4().replace(/-/g, '')}`;
+    const amountNGN = getPriceInCurrency(plan.baseUSD, 'NGN');
+    const amountKobo = Math.round(amountNGN * 100);
+    const nowIso = new Date().toISOString();
 
     await db.insert('transactions', {
       id: uuidv4(),
-      reference: paystackReference,
+      reference,
       userId: user.id,
       userName: user.name || user.username,
       userEmail: user.email,
       planId: plan.id,
       planName: plan.name,
-      amount: getPriceInCurrency(plan.baseUSD, currency),
-      currency,
-      paymentMethod: 'paystack_inline_gateway',
-      status: 'approved',
-      verifiedAt: now.toISOString(),
-      createdAt: now.toISOString()
+      amount: amountNGN,
+      amountKobo,
+      currency: 'NGN',
+      paymentMethod: 'paystack_hosted_checkout',
+      status: 'pending_gateway',
+      createdAt: nowIso
     });
-    if (updatedUser.referredBy) await syncReferralRewards(updatedUser.referredBy);
 
-    const { passwordHash: _, ...safeUser } = updatedUser;
+    const initResponse = await fetch('https://api.paystack.co/transaction/initialize', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${paystackSecret}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        email: user.email,
+        amount: amountKobo,
+        currency: 'NGN',
+        reference,
+        callback_url: 'https://auraalarm.com/?payment=paystack',
+        metadata: {
+          userId: user.id,
+          planId: plan.id
+        }
+      })
+    });
+
+    const initData = await initResponse.json();
+    if (!initResponse.ok || !initData?.status || !initData?.data?.authorization_url) {
+      return res.status(502).json({ error: initData?.message || 'Could not start Paystack checkout' });
+    }
+
     return res.json({
       success: true,
-      user: safeUser,
-      plan,
-      message: 'Payment successfully verified through Paystack.'
+      authorizationUrl: initData.data.authorization_url,
+      reference,
+      planId: plan.id,
+      amountNGN,
+      currency: 'NGN'
     });
   } catch (err) {
-    console.error('Process card error:', err);
-    res.status(500).json({ error: err.message || 'Payment processing failed' });
+    console.error('Paystack initialize error:', err);
+    return res.status(500).json({ error: 'Failed to start card checkout' });
+  }
+});
+
+// POST /api/subscriptions/paystack/verify
+// Verify Paystack payment reference on the server and grant Pro idempotently
+router.post('/paystack/verify', authMiddleware, async (req, res) => {
+  try {
+    const { reference } = req.body;
+    if (!reference || typeof reference !== 'string') {
+      return res.status(400).json({ error: 'Payment reference is required' });
+    }
+
+    const existingTx = db.findOne('transactions', t => t.reference === reference);
+    if (existingTx && String(existingTx.userId) !== String(req.user.id)) {
+      return res.status(403).json({ error: 'This payment reference belongs to another account' });
+    }
+
+    if (existingTx && existingTx.status === 'approved') {
+      const currentUser = db.findOne('users', u => u.id === req.user.id);
+      const { passwordHash: _, ...safeUser } = currentUser || {};
+      return res.json({
+        success: true,
+        alreadyProcessed: true,
+        user: safeUser,
+        message: 'Payment already verified.'
+      });
+    }
+
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+    if (!paystackSecret) {
+      return res.status(503).json({ error: 'Card payments are not configured.' });
+    }
+
+    const verifyRes = await fetch(
+      `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+      { headers: { Authorization: `Bearer ${paystackSecret}` } }
+    );
+    const verification = await verifyRes.json();
+    if (!verifyRes.ok || !verification?.status || !verification?.data) {
+      return res.status(400).json({ error: verification?.message || 'Could not verify payment with Paystack' });
+    }
+
+    const result = await withPaystackReferenceLock(reference, () =>
+      finalizePaystackPayment({
+        reference,
+        payment: verification.data,
+        expectedUserId: req.user.id
+      })
+    );
+
+    if (result.status !== 200) {
+      return res.status(result.status).json({ error: result.error });
+    }
+
+    const { passwordHash: _, ...safeUser } = result.user || {};
+    return res.json({
+      success: true,
+      alreadyProcessed: result.alreadyProcessed,
+      user: safeUser,
+      plan: result.plan,
+      message: 'Payment verified through Paystack.'
+    });
+  } catch (err) {
+    console.error('Paystack verify error:', err);
+    return res.status(500).json({ error: 'Payment verification failed' });
+  }
+});
+
+// POST /api/subscriptions/paystack-webhook
+// Handle Paystack webhook events with HMAC SHA512 signature verification
+router.post('/paystack-webhook', async (req, res) => {
+  try {
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+    if (!paystackSecret) {
+      return res.status(503).json({ error: 'Card payments are not configured.' });
+    }
+
+    const signature = req.headers['x-paystack-signature'];
+    const rawBody = req.rawBody;
+
+    if (!signature || !rawBody) {
+      return res.status(401).json({ error: 'Missing webhook signature' });
+    }
+
+    const expectedSig = crypto
+      .createHmac('sha512', paystackSecret)
+      .update(rawBody)
+      .digest('hex');
+
+    const sigBuf = Buffer.from(String(signature), 'utf8');
+    const expBuf = Buffer.from(expectedSig, 'utf8');
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return res.status(401).json({ error: 'Invalid webhook signature' });
+    }
+
+    const event = req.body;
+    if (event?.event !== 'charge.success' || !event?.data?.reference) {
+      return res.status(200).json({ received: true, ignored: true });
+    }
+
+    const reference = event.data.reference;
+    const result = await withPaystackReferenceLock(reference, () =>
+      finalizePaystackPayment({ reference, payment: event.data })
+    );
+
+    if (result.status !== 200) {
+      return res.status(200).json({ received: true, ignored: true, reason: result.error });
+    }
+
+    return res.status(200).json({
+      received: true,
+      alreadyProcessed: result.alreadyProcessed
+    });
+  } catch (err) {
+    console.error('Paystack webhook error:', err);
+    return res.status(500).json({ error: 'Webhook processing failed' });
   }
 });
 

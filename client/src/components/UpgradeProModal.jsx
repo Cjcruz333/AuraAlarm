@@ -27,6 +27,9 @@ import { api } from '../services/api.js';
 import { BottomSheet } from './BottomSheet.jsx';
 import { useAppMode } from '../utils/appMode.js';
 
+export const VIP_HOME_STARTING_LABEL = 'From $3.99 / ₦5,800';
+const SHOW_LEGACY_PAYMENT_TABS = false;
+
 // Supported worldwide currencies and rates
 const CURRENCIES = {
   USD: { symbol: '$', name: 'US Dollar', rate: 1.0, flag: '🇺🇸', code: 'USD' },
@@ -62,7 +65,7 @@ const POPULAR_BANKS = [
   'Ecobank',
   'Polaris Bank',
   'Keystone Bank',
-  'Other Bank / International Wire'
+  'Other Bank'
 ];
 
 const FIDELITY_ACCOUNT_NUMBER = '3004543080';
@@ -125,8 +128,12 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
     }
   };
 
-  // Auto-detect visitor's country and local currency from browser timezone
+  // Lock currency to NGN while only Fidelity Bank + Paystack NGN checkout are shown
   useEffect(() => {
+    if (!SHOW_LEGACY_PAYMENT_TABS) {
+      setCurrency('NGN');
+      return;
+    }
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
       setDetectedLocation(tz);
@@ -358,45 +365,24 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
     }
   };
 
-  // --- Real Card & Gateway Payment Handler ---
+  // --- Hosted Paystack Card Checkout Handler ---
+  const cardNgnPrice = Math.round((currentPlan.baseUSD * CURRENCIES.NGN.rate) / 100) * 100;
+
   const handleProcessCardPayment = async () => {
     setIsProcessing(true);
     setErrorMsg('');
 
     try {
-      const publicKey = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY;
-      if (!publicKey || typeof window === 'undefined' || !window.PaystackPop) {
-        throw new Error('Card payments are not configured. Please submit a bank transfer proof instead.');
+      const res = await api.initializePaystackCheckout(currentPlan.id);
+      if (!res?.authorizationUrl) {
+        throw new Error('Could not open Paystack checkout. Please try again or use bank transfer.');
       }
-
-      if (!['NGN', 'USD'].includes(currency)) {
-        throw new Error('For card checkout, select USD or NGN as the payment currency.');
+      if (isAppMode) {
+        window.open(res.authorizationUrl, '_system');
+        setIsProcessing(false);
+      } else {
+        window.location.assign(res.authorizationUrl);
       }
-
-      const amountNum = parseFloat(calculatePrice(currentPlan.baseUSD).replace(/,/g, ''));
-      const handler = window.PaystackPop.setup({
-        key: publicKey,
-        email: user.email,
-        amount: Math.round(amountNum * 100),
-        currency,
-        callback: async (response) => {
-          try {
-            const verifyRes = await api.processCardSubscription({
-              planId: currentPlan.id,
-              currency,
-              paystackReference: response.reference || response.trxref
-            });
-            setUser(verifyRes.user);
-            onClose();
-          } catch (err) {
-            setErrorMsg(err.message || 'Payment verification failed. Please contact support.');
-          } finally {
-            setIsProcessing(false);
-          }
-        },
-        onClose: () => setIsProcessing(false)
-      });
-      handler.openIframe();
     } catch (err) {
       setErrorMsg(err.message || 'Card payment could not be started.');
       setIsProcessing(false);
@@ -620,29 +606,31 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               </div>
             )}
 
-            {/* Currency Selector */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <Globe className="w-4 h-4 text-indigo-400" />
-                <span>Detected Country / Timezone:</span>
-                <strong className="text-white">{detectedLocation || 'Global'}</strong>
-              </div>
+            {/* Currency Selector (hidden while only Fidelity Bank + Paystack NGN are active) */}
+            {SHOW_LEGACY_PAYMENT_TABS && (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+                <div className="flex items-center gap-2 text-xs text-slate-400">
+                  <Globe className="w-4 h-4 text-indigo-400" />
+                  <span>Detected Country / Timezone:</span>
+                  <strong className="text-white">{detectedLocation || 'Global'}</strong>
+                </div>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <span className="text-xs text-slate-400 font-medium">Currency:</span>
-                <select
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className="bg-slate-950 border border-slate-700 text-amber-300 text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:border-amber-400 cursor-pointer"
-                >
-                  {Object.entries(CURRENCIES).map(([code, item]) => (
-                    <option key={code} value={code} className="bg-slate-950 text-white">
-                      {item.flag} {code} ({item.symbol}) - {item.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <span className="text-xs text-slate-400 font-medium">Currency:</span>
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                    className="bg-slate-950 border border-slate-700 text-amber-300 text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:border-amber-400 cursor-pointer"
+                  >
+                    {Object.entries(CURRENCIES).map(([code, item]) => (
+                      <option key={code} value={code} className="bg-slate-950 text-white">
+                        {item.flag} {code} ({item.symbol}) - {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Plan Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -710,7 +698,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               </div>
 
               {/* Method Tabs */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className={`grid gap-2 ${SHOW_LEGACY_PAYMENT_TABS ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`}>
                 <button
                   type="button"
                   onClick={() => setPaymentTab('bank')}
@@ -734,34 +722,38 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                   }`}
                 >
                   <CreditCard className="w-4 h-4 text-indigo-400 mb-1" />
-                  <span>Global Cards ($ / € / £ / ₦)</span>
+                  <span>Pay by Card (Paystack)</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setPaymentTab('swift')}
-                  className={`flex flex-col items-center justify-center p-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
-                    paymentTab === 'swift'
-                      ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500 shadow-md ring-1 ring-cyan-500/50'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <Landmark className="w-4 h-4 text-cyan-400 mb-1" />
-                  <span>Int'l SWIFT Wire ($ USD / € EUR)</span>
-                </button>
+                {SHOW_LEGACY_PAYMENT_TABS && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentTab('swift')}
+                      className={`flex flex-col items-center justify-center p-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
+                        paymentTab === 'swift'
+                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500 shadow-md ring-1 ring-cyan-500/50'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Landmark className="w-4 h-4 text-cyan-400 mb-1" />
+                      <span>Int'l SWIFT Wire ($ USD / € EUR)</span>
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => setPaymentTab('paypal')}
-                  className={`flex flex-col items-center justify-center p-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
-                    paymentTab === 'paypal'
-                      ? 'bg-blue-500/20 text-blue-300 border-blue-500 shadow-md ring-1 ring-blue-500/50'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <Wallet className="w-4 h-4 text-blue-400 mb-1" />
-                  <span>PayPal ($ USD / Worldwide)</span>
-                </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentTab('paypal')}
+                      className={`flex flex-col items-center justify-center p-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
+                        paymentTab === 'paypal'
+                          ? 'bg-blue-500/20 text-blue-300 border-blue-500 shadow-md ring-1 ring-blue-500/50'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Wallet className="w-4 h-4 text-blue-400 mb-1" />
+                      <span>PayPal ($ USD / Worldwide)</span>
+                    </button>
+                  </>
+                )}
               </div>
 
               {/* TAB 1: DIRECT FIDELITY BANK TRANSFER & PROOF SUBMISSION */}
@@ -798,6 +790,9 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                       </p>
                       <p className="text-slate-400">
                         💳 One-time payment — there is no automatic billing or recurring charges.
+                      </p>
+                      <p className="text-indigo-300">
+                        🌍 Bank transfer works with Nigerian bank accounts. Use Pay by Card if you are outside Nigeria.
                       </p>
                     </div>
                   </div>
@@ -979,77 +974,35 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                 </div>
               )}
 
-              {/* TAB 2: ATM CARD CHECKOUT */}
+              {/* TAB 2: PAYSTACK HOSTED CARD CHECKOUT */}
               {paymentTab === 'card' && (
                 <div className="space-y-3.5 pt-2">
-                  <div className="flex items-center justify-between text-xs text-slate-300 pb-1">
-                    <span>Pay with your Real ATM Card:</span>
-                    <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-bold text-[10px]">
-                      {cardBrand}
-                    </span>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                      Cardholder Full Name
-                    </label>
-                    <input
-                      type="text"
-                      value={cardName}
-                      onChange={(e) => setCardName(e.target.value)}
-                      placeholder="e.g. John Chiemeria Okeke"
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-400"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="col-span-2">
-                      <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                        ATM Card Number (16 Digits)
-                      </label>
-                      <input
-                        type="text"
-                        value={cardNumber}
-                        onChange={(e) => handleCardNumberChange(e.target.value)}
-                        placeholder="•••• •••• •••• ••••"
-                        maxLength={19}
-                        className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white font-mono focus:outline-none focus:border-indigo-400"
-                      />
+                  <div className="p-4 rounded-2xl bg-slate-950/90 border border-indigo-500/30 space-y-2.5">
+                    <div className="flex items-center justify-between text-xs text-slate-200 font-bold">
+                      <span>Secure Paystack Card Checkout</span>
+                      <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px]">
+                        ₦{cardNgnPrice.toLocaleString()} NGN
+                      </span>
                     </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                        Exp / CVV
-                      </label>
-                      <div className="flex gap-1.5">
-                        <input
-                          type="text"
-                          value={cardExpiry}
-                          onChange={(e) => handleExpiryChange(e.target.value)}
-                          placeholder="MM/YY"
-                          maxLength={5}
-                          className="w-1/2 px-2 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white font-mono text-center focus:outline-none focus:border-indigo-400"
-                        />
-                        <input
-                          type="password"
-                          value={cardCvc}
-                          onChange={(e) => setCardCvc(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                          placeholder="CVV"
-                          maxLength={4}
-                          className="w-1/2 px-2 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white font-mono text-center focus:outline-none focus:border-indigo-400"
-                        />
-                      </div>
-                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      You will be taken to Paystack&apos;s secure checkout page to pay <strong>₦{cardNgnPrice.toLocaleString()}</strong> for <strong>{currentPlan.name}</strong>. International Visa and Mastercard cards (USA, UK, EU, and worldwide) are supported and billed in NGN.
+                    </p>
+                    {isAppMode && (
+                      <p className="text-[11px] text-amber-300 leading-relaxed">
+                        Checkout opens in your phone browser. Once payment succeeds, return to AuraAlarm and your VIP access will update automatically.
+                      </p>
+                    )}
                   </div>
 
                   <p className="text-[11px] text-slate-400 flex items-center gap-1.5 pt-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Card payments trigger real bank 3D Secure OTP authorization. For zero fee instant bank processing, use the Fidelity Bank option above.</span>
+                    <span>AuraAlarm never sees or stores your card details. Pro unlocks automatically once Paystack confirms payment.</span>
                   </p>
                 </div>
               )}
 
               {/* TAB 3: INTERNATIONAL SWIFT BANK WIRE (USD, EUR, GBP) */}
-              {paymentTab === 'swift' && (
+              {SHOW_LEGACY_PAYMENT_TABS && paymentTab === 'swift' && (
                 <div className="space-y-3.5 pt-1">
                   <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-950/40 border border-cyan-500/30 text-xs space-y-3 shadow-lg">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-800">
@@ -1153,7 +1106,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               )}
 
               {/* TAB 4: PAYPAL & GLOBAL DIGITAL WALLET (USD) */}
-              {paymentTab === 'paypal' && (
+              {SHOW_LEGACY_PAYMENT_TABS && paymentTab === 'paypal' && (
                 <div className="space-y-3.5 pt-1">
                   <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950/40 border border-blue-500/30 text-xs space-y-3 shadow-lg">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-800">
@@ -1302,19 +1255,25 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                 className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-extrabold text-sm shadow-xl shadow-amber-500/20 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isProcessing ? (
-                  <span>Submitting Proof for Verification...</span>
+                  <span>{paymentTab === 'card' ? 'Redirecting to Paystack...' : 'Submitting Proof for Verification...'}</span>
                 ) : (
                   <>
-                    <Upload className="w-4 h-4 stroke-[2.5]" />
+                    {paymentTab === 'card' ? <CreditCard className="w-4 h-4 stroke-[2.5]" /> : <Upload className="w-4 h-4 stroke-[2.5]" />}
                     <span>
                       {paymentTab === 'bank'
                         ? `Submit Proof of Payment for Verification (${displayPrice})`
-                        : `Pay ${displayPrice} with ATM Card`}
+                        : `Pay ₦${cardNgnPrice.toLocaleString()} by Card (Paystack)`}
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
               </button>
+              )}
+
+              {paymentTab === 'card' && (
+                <p className="text-[11px] text-center text-slate-400">
+                  Billed in NGN. Your bank converts the amount.
+                </p>
               )}
 
               <div className="flex flex-col sm:flex-row items-center justify-between pt-1 text-[10px] text-slate-400 gap-2">

@@ -366,6 +366,20 @@ class ApiService {
     });
   }
 
+  async initializePaystackCheckout(planId) {
+    return await this.request('/subscriptions/paystack/initialize', {
+      method: 'POST',
+      body: JSON.stringify({ planId })
+    });
+  }
+
+  async verifyPaystackPayment(reference) {
+    return await this.request('/subscriptions/paystack/verify', {
+      method: 'POST',
+      body: JSON.stringify({ reference })
+    });
+  }
+
   async uploadReceipt(file) {
     const formData = new FormData();
     formData.append('receipt', file);
