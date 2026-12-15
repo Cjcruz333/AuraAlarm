@@ -37,7 +37,7 @@ import { BiometricAuthModal } from './components/BiometricAuthModal.jsx';
 import { FeedbackSupportModal } from './components/FeedbackSupportModal.jsx';
 import { SocialShareModal } from './components/SocialShareModal.jsx';
 import { InstallAppModal } from './components/InstallAppModal.jsx';
-import { UpgradeProModal } from './components/UpgradeProModal.jsx';
+import { UpgradeProModal, VIP_HOME_STARTING_LABEL } from './components/UpgradeProModal.jsx';
 import { WorldClock } from './components/WorldClock.jsx';
 import { AdminProofModal } from './components/AdminProofModal.jsx';
 import { ReferralRewards } from './components/ReferralRewards.jsx';
@@ -169,6 +169,58 @@ export default function App() {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [isAndroidPermissionModalOpen, setIsAndroidPermissionModalOpen] = useState(false);
+
+  // Refresh signed-in user when returning to foreground (e.g. from Paystack in browser)
+  const lastResumeRefreshRef = useRef(0);
+  useEffect(() => {
+    if (!user?.id) return;
+    const handleForegroundRefresh = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastResumeRefreshRef.current < 3000) return;
+      lastResumeRefreshRef.current = now;
+      refreshUser();
+    };
+    document.addEventListener('visibilitychange', handleForegroundRefresh);
+    window.addEventListener('focus', handleForegroundRefresh);
+    return () => {
+      document.removeEventListener('visibilitychange', handleForegroundRefresh);
+      window.removeEventListener('focus', handleForegroundRefresh);
+    };
+  }, [user?.id, refreshUser]);
+
+  // Verify Paystack hosted checkout return (?payment=paystack&reference=...)
+  useEffect(() => {
+    if (!user?.id || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('payment') !== 'paystack') return;
+    const ref = params.get('reference') || params.get('trxref');
+    if (!ref) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        await api.verifyPaystackPayment(ref);
+        if (!cancelled) {
+          await refreshUser();
+          setMilestoneToast('Payment confirmed! Your VIP membership is now active.');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setMilestoneToast(err.message || 'Could not confirm card payment yet. If you paid, it will update shortly.');
+        }
+      } finally {
+        params.delete('payment');
+        params.delete('reference');
+        params.delete('trxref');
+        const nextQs = params.toString();
+        const nextUrl = `${window.location.pathname}${nextQs ? `?${nextQs}` : ''}${window.location.hash}`;
+        window.history.replaceState(null, '', nextUrl);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [user?.id, refreshUser]);
 
   // Check Android Google Clock permissions on launch
   useEffect(() => {
@@ -1122,7 +1174,7 @@ export default function App() {
                     <h4 className="text-sm font-bold text-white flex flex-wrap items-center gap-2">
                       <span>Unlock VIP &amp; Duo Couples Pass</span>
                       <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        From $3.99 / ₦3,000
+                        {VIP_HOME_STARTING_LABEL}
                       </span>
                     </h4>
                     <p className="text-sm text-slate-300 mt-0.5">
