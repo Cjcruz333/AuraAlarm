@@ -29,7 +29,7 @@ import { useAppMode } from '../utils/appMode.js';
 
 export const VIP_HOME_STARTING_LABEL = 'From $3.99 / ₦5,800';
 const SHOW_LEGACY_PAYMENT_TABS = false;
-const SHOW_CARD_CHECKOUT = false;
+const SHOW_CARD_CHECKOUT = true;
 
 // Supported worldwide currencies and rates
 const CURRENCIES = {
@@ -816,7 +816,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                       </p>
                       <p className="text-indigo-300">
                         🌍 {SHOW_CARD_CHECKOUT
-                          ? 'Bank transfer works with Nigerian bank accounts. Use Pay by Card if you are outside Nigeria.'
+                          ? 'Bank transfer works with Nigerian bank accounts. Outside Nigeria? Use Pay by Card.'
                           : 'Bank transfer works with Nigerian bank accounts. Card payment for international customers is coming soon.'}
                       </p>
                     </div>
