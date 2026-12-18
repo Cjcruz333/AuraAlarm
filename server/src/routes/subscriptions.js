@@ -552,6 +552,7 @@ router.post('/paystack/initialize', authMiddleware, async (req, res) => {
         email: user.email,
         amount: amountKobo,
         currency: 'NGN',
+        channels: ['card'],
         reference,
         callback_url: 'https://auraalarm.com/?payment=paystack',
         metadata: {

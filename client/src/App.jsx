@@ -191,11 +191,26 @@ export default function App() {
 
   // Verify Paystack hosted checkout return (?payment=paystack&reference=...)
   useEffect(() => {
-    if (!user?.id || typeof window === 'undefined') return;
+    if (loading || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     if (params.get('payment') !== 'paystack') return;
     const ref = params.get('reference') || params.get('trxref');
     if (!ref) return;
+
+    const cleanParams = () => {
+      params.delete('payment');
+      params.delete('reference');
+      params.delete('trxref');
+      const nextQs = params.toString();
+      const nextUrl = `${window.location.pathname}${nextQs ? `?${nextQs}` : ''}${window.location.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    };
+
+    if (!user?.id) {
+      setMilestoneToast('Card payment submitted! If you paid from the AuraAlarm app, switch back to the app now. Otherwise, sign in here to view your VIP status.');
+      cleanParams();
+      return;
+    }
 
     let cancelled = false;
     (async () => {
@@ -210,17 +225,12 @@ export default function App() {
           setMilestoneToast(err.message || 'Could not confirm card payment yet. If you paid, it will update shortly.');
         }
       } finally {
-        params.delete('payment');
-        params.delete('reference');
-        params.delete('trxref');
-        const nextQs = params.toString();
-        const nextUrl = `${window.location.pathname}${nextQs ? `?${nextQs}` : ''}${window.location.hash}`;
-        window.history.replaceState(null, '', nextUrl);
+        cleanParams();
       }
     })();
 
     return () => { cancelled = true; };
-  }, [user?.id, refreshUser]);
+  }, [loading, user?.id, refreshUser]);
 
   // Check Android Google Clock permissions on launch
   useEffect(() => {

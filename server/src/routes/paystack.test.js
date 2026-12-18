@@ -456,10 +456,12 @@ test('card initialize amount equals bank proof amount for all 3 plans (5800, 870
       const proofJson = await proofRes.json();
 
       let initializedAmountKobo = null;
+      let initializedChannels = null;
       global.fetch = async (url, opts) => {
         if (String(url) === 'https://api.paystack.co/transaction/initialize') {
           const sent = JSON.parse(opts.body);
           initializedAmountKobo = sent.amount;
+          initializedChannels = sent.channels;
           return {
             ok: true,
             json: async () => ({
@@ -487,6 +489,7 @@ test('card initialize amount equals bank proof amount for all 3 plans (5800, 870
       assert.equal(initJson.amountNGN, proofJson.proof.amount);
       assert.equal(initJson.amountNGN, getPriceInCurrency(plan.baseUSD, 'NGN'));
       assert.equal(initializedAmountKobo, proofJson.proof.amount * 100);
+      assert.deepEqual(initializedChannels, ['card']);
     }
   });
 });
