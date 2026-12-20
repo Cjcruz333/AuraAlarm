@@ -112,27 +112,42 @@ const ensureInitialTrial = async (user) => {
   });
 };
 
-// Setup multer for photo uploads
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, UPLOADS_DIR);
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    cb(null, `photo-${Date.now()}-${uuidv4()}${ext}`);
-  }
-});
+export const MAX_PHOTO_BYTES = 1024 * 1024; // 1 MB
+export const MAX_PHOTOS_PER_USER = 10;
 
-const upload = multer({
-  storage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
-      cb(null, true);
-    } else {
-      cb(new Error('Only image files are allowed'));
+export function detectImageMimeType(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return { mime: null, isHeic: false };
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return { mime: 'image/jpeg', ext: '.jpg', isHeic: false };
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47 &&
+    buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a
+  ) {
+    return { mime: 'image/png', ext: '.png', isHeic: false };
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46 &&
+    buffer[8] === 0x57 && buffer[9] === 0x45 && buffer[10] === 0x42 && buffer[11] === 0x50
+  ) {
+    return { mime: 'image/webp', ext: '.webp', isHeic: false };
+  }
+  // HEIC / HEIF: ISO Base Media File Format "ftyp" at offset 4
+  if (buffer.slice(4, 8).toString('ascii') === 'ftyp') {
+    const brand = buffer.slice(8, 12).toString('ascii').toLowerCase();
+    if (['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'].includes(brand)) {
+      return { mime: null, isHeic: true };
     }
   }
+  return { mime: null, isHeic: false };
+}
+
+const uploadPhotoMemory = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PHOTO_BYTES }
 });
 
 // Helper: generate token
@@ -693,6 +708,7 @@ router.put('/loved-one', subscriberMiddleware, async (req, res) => {
     const user = db.findOne('users', u => u.id === req.user.id);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
+    const previousPhotoUrl = user.lovedOne?.photoUrl;
     const updatedLovedOne = {
       ...(user.lovedOne || {}),
       ...(name !== undefined && { name }),
@@ -708,6 +724,19 @@ router.put('/loved-one', subscriberMiddleware, async (req, res) => {
       lovedOne: updatedLovedOne
     });
 
+    if (
+      photoUrl !== undefined &&
+      typeof previousPhotoUrl === 'string' &&
+      previousPhotoUrl.startsWith('/uploads/') &&
+      previousPhotoUrl !== photoUrl
+    ) {
+      const oldFilename = path.basename(previousPhotoUrl);
+      const stillUsedOnAlarm = db.find('alarms', a => a.userId === req.user.id && a.photoUrl === previousPhotoUrl).length > 0;
+      if (!stillUsedOnAlarm) {
+        await db.deletePhoto(oldFilename, req.user.id);
+      }
+    }
+
     res.json({ message: 'Loved one settings updated', lovedOne: updatedUser.lovedOne });
   } catch (err) {
     console.error('Loved one update error:', err);
@@ -715,18 +744,53 @@ router.put('/loved-one', subscriberMiddleware, async (req, res) => {
   }
 });
 
-// POST /upload-photo - Upload custom photo
-router.post('/upload-photo', subscriberMiddleware, upload.single('photo'), (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'No image uploaded' });
+// POST /upload-photo - Upload custom photo (stored durably in DB, max 1 MB, JPEG/PNG/WebP magic-byte validated)
+router.post('/upload-photo', subscriberMiddleware, (req, res) => {
+  uploadPhotoMemory.single('photo')(req, res, async (uploadErr) => {
+    try {
+      if (uploadErr) {
+        if (uploadErr.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({ error: 'Photo is too large. Maximum size is 1 MB.' });
+        }
+        return res.status(400).json({ error: uploadErr.message || 'Invalid photo upload' });
+      }
+      if (!req.file || !req.file.buffer) {
+        return res.status(400).json({ error: 'No image uploaded' });
+      }
+      if (req.file.buffer.length > MAX_PHOTO_BYTES) {
+        return res.status(400).json({ error: 'Photo is too large. Maximum size is 1 MB.' });
+      }
+
+      const detected = detectImageMimeType(req.file.buffer);
+      if (detected.isHeic) {
+        return res.status(400).json({ error: 'HEIC images are not supported. Please choose a JPEG, PNG, or WebP image.' });
+      }
+      if (!detected.mime) {
+        return res.status(400).json({ error: 'Unsupported file type. Only JPEG, PNG, and WebP images are allowed.' });
+      }
+
+      const existingCount = await db.countUserPhotos(req.user.id);
+      if (existingCount >= MAX_PHOTOS_PER_USER) {
+        return res.status(400).json({
+          error: `Photo limit reached (max ${MAX_PHOTOS_PER_USER} photos per account). Remove an existing photo before uploading a new one.`
+        });
+      }
+
+      const filename = `photo-${uuidv4()}${detected.ext}`;
+      await db.savePhoto({
+        filename,
+        userId: req.user.id,
+        mimeType: detected.mime,
+        buffer: req.file.buffer
+      });
+
+      const photoUrl = `/uploads/${filename}`;
+      return res.json({ photoUrl });
+    } catch (err) {
+      console.error('Upload photo error:', err);
+      return res.status(500).json({ error: 'Photo upload failed' });
     }
-    const photoUrl = `/uploads/${req.file.filename}`;
-    res.json({ photoUrl });
-  } catch (err) {
-    console.error('Upload photo error:', err);
-    res.status(500).json({ error: 'Photo upload failed' });
-  }
+  });
 });
 
 // DELETE /me or /account - Permanently delete account and all associated user data
@@ -759,6 +823,8 @@ const deleteUserAccountHandler = async (req, res) => {
         }
       }
     }
+
+    await db.deleteUserPhotos(userId);
 
     // Delete all records from database collections
     await db.delete('alarms', a => a.userId === userId);

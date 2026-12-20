@@ -10,6 +10,7 @@ import { useAlarm } from '../context/AlarmContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { BottomSheet } from './BottomSheet.jsx';
 import { useAppMode } from '../utils/appMode.js';
+import { DEFAULT_LOVED_ONE_PHOTO, resizeImageToJpeg } from '../utils/imageResize.js';
 import {
   FREE_STANDARD_SOUND_ID,
   FREE_STANDARD_SOUND_NAME,
@@ -31,6 +32,8 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave, isPremium
   const [soundName, setSoundName] = useState('Gentle Dawn Chimes');
   const [customSoundUrl, setCustomSoundUrl] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
+  const [photoUploadError, setPhotoUploadError] = useState('');
+  const [photoImgFailed, setPhotoImgFailed] = useState(false);
   const [lovedOneName, setLovedOneName] = useState('');
   const [customMessage, setCustomMessage] = useState('');
   const [greetingEnabled, setGreetingEnabled] = useState(true);
@@ -253,18 +256,20 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave, isPremium
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPhotoUploadError('');
+    setPhotoImgFailed(false);
     if (!user) {
       setPhotoUrl(URL.createObjectURL(file));
       return;
     }
     setUploadingPhoto(true);
     try {
-      const res = await api.uploadPhoto(file);
+      const resizedFile = await resizeImageToJpeg(file);
+      const res = await api.uploadPhoto(resizedFile);
       setPhotoUrl(res.photoUrl);
     } catch (err) {
       console.error('Photo upload error:', err);
-      // Fallback local object URL
-      setPhotoUrl(URL.createObjectURL(file));
+      setPhotoUploadError(err.message || 'Photo upload failed. Please try a JPEG, PNG, or WebP image.');
     } finally {
       setUploadingPhoto(false);
     }
@@ -812,11 +817,22 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave, isPremium
                 </label>
               </div>
 
+              {photoUploadError && (
+                <p role="alert" className="text-xs text-rose-300 font-medium">
+                  {photoUploadError}
+                </p>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
                 {/* Photo Preview Thumbnail */}
                 <div className="w-24 h-24 rounded-2xl overflow-hidden border border-slate-700 bg-slate-950 flex items-center justify-center">
                   {photoUrl ? (
-                    <img src={api.resolveAssetUrl(photoUrl)} alt="Custom Preview" className="w-full h-full object-cover" />
+                    <img
+                      src={photoImgFailed ? DEFAULT_LOVED_ONE_PHOTO : api.resolveAssetUrl(photoUrl)}
+                      alt="Custom Preview"
+                      onError={() => setPhotoImgFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     <Heart className="w-8 h-8 text-slate-600" />
                   )}

@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { hasPremiumAccess } from '../utils/planAccess.js';
 import { buildCompanionStatusUrl } from '../utils/siteUrl.js';
+import { DEFAULT_LOVED_ONE_PHOTO, resizeImageToJpeg } from '../utils/imageResize.js';
 
 export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiumProp, onOpenUpgrade }) => {
   const { user, updateLovedOne } = useAuth();
@@ -30,6 +31,8 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiu
   const [isSaving, setIsSaving] = useState(false);
   const [pings, setPings] = useState([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const [imgLoadFailed, setImgLoadFailed] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -57,16 +60,23 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiu
     }
   };
 
+  useEffect(() => {
+    setImgLoadFailed(false);
+  }, [photoUrl]);
+
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingPhoto(true);
+    setPhotoError('');
+    setImgLoadFailed(false);
     try {
-      const res = await api.uploadPhoto(file);
+      const resizedFile = await resizeImageToJpeg(file);
+      const res = await api.uploadPhoto(resizedFile);
       setPhotoUrl(res.photoUrl);
     } catch (err) {
       console.error('Photo upload error:', err);
-      setPhotoUrl(URL.createObjectURL(file));
+      setPhotoError(err.message || 'Photo upload failed. Please try a JPEG, PNG, or WebP image under 1 MB.');
     } finally {
       setUploadingPhoto(false);
     }
@@ -190,7 +200,12 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiu
             <div className="relative group">
               <div className="w-32 h-32 rounded-2xl overflow-hidden border-2 border-slate-700 bg-slate-950 shadow-lg">
                 {photoUrl ? (
-                  <img src={api.resolveAssetUrl(photoUrl)} alt="Loved One" className="w-full h-full object-cover" />
+                  <img
+                    src={imgLoadFailed ? DEFAULT_LOVED_ONE_PHOTO : api.resolveAssetUrl(photoUrl)}
+                    alt="Loved One"
+                    onError={() => setImgLoadFailed(true)}
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-slate-600">
                     <Heart className="w-10 h-10" />
@@ -206,6 +221,11 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiu
               <p className="text-xs text-slate-400">
                 This photo will be displayed prominently with soft morning ambient lighting when your alarm rings.
               </p>
+              {photoError && (
+                <p role="alert" className="text-xs text-rose-300 font-medium">
+                  {photoError}
+                </p>
+              )}
 
               <div className="flex flex-wrap gap-2 pt-2 justify-center sm:justify-start">
                 <label className="cursor-pointer px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors">

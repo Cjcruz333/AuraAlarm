@@ -271,6 +271,17 @@ router.put('/:id', authMiddleware, async (req, res) => {
     }
 
     const updated = await db.update('alarms', a => a.id === id, updatePayload);
+    if (
+      typeof existing.photoUrl === 'string' &&
+      existing.photoUrl.startsWith('/uploads/') &&
+      updated?.photoUrl !== existing.photoUrl
+    ) {
+      const stillUsedOnLovedOne = db.findOne('users', u => u.id === req.user.id)?.lovedOne?.photoUrl === existing.photoUrl;
+      const stillUsedOnOtherAlarm = db.find('alarms', a => a.userId === req.user.id && a.id !== id && a.photoUrl === existing.photoUrl).length > 0;
+      if (!stillUsedOnLovedOne && !stillUsedOnOtherAlarm) {
+        await db.deletePhoto(path.basename(existing.photoUrl), req.user.id);
+      }
+    }
     res.json({ alarm: updated });
   } catch (err) {
     console.error('Update alarm error:', err);
@@ -312,9 +323,17 @@ router.patch('/:id/toggle', authMiddleware, async (req, res) => {
 router.delete('/:id', authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
+    const existing = db.findOne('alarms', a => a.id === id && a.userId === req.user.id);
     const success = await db.delete('alarms', a => a.id === id && a.userId === req.user.id);
     if (!success) {
       return res.status(404).json({ error: 'Alarm not found or already deleted' });
+    }
+    if (typeof existing?.photoUrl === 'string' && existing.photoUrl.startsWith('/uploads/')) {
+      const stillUsedOnLovedOne = db.findOne('users', u => u.id === req.user.id)?.lovedOne?.photoUrl === existing.photoUrl;
+      const stillUsedOnOtherAlarm = db.find('alarms', a => a.userId === req.user.id && a.photoUrl === existing.photoUrl).length > 0;
+      if (!stillUsedOnLovedOne && !stillUsedOnOtherAlarm) {
+        await db.deletePhoto(path.basename(existing.photoUrl), req.user.id);
+      }
     }
     res.json({ message: 'Alarm deleted successfully' });
   } catch (err) {

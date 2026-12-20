@@ -33,6 +33,7 @@ import { api } from '../services/api.js';
 import { triggerHaptic } from '../utils/appMode.js';
 import { getLocalGreeting } from '../utils/greeting.js';
 import { BottomSheet } from './BottomSheet.jsx';
+import { DEFAULT_LOVED_ONE_PHOTO } from '../utils/imageResize.js';
 
 export const Navbar = ({
   activeTab,
@@ -267,6 +268,11 @@ export const Navbar = ({
                     <img
                       src={api.resolveAssetUrl(user.lovedOne.photoUrl)}
                       alt={user.lovedOne.name || 'Profile'}
+                      onError={(e) => {
+                        if (e.currentTarget.src !== DEFAULT_LOVED_ONE_PHOTO) {
+                          e.currentTarget.src = DEFAULT_LOVED_ONE_PHOTO;
+                        }
+                      }}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -419,6 +425,11 @@ export const Navbar = ({
                       <img
                         src={api.resolveAssetUrl(user.lovedOne.photoUrl)}
                         alt={user.lovedOne.name || 'Profile'}
+                        onError={(e) => {
+                          if (e.currentTarget.src !== DEFAULT_LOVED_ONE_PHOTO) {
+                            e.currentTarget.src = DEFAULT_LOVED_ONE_PHOTO;
+                          }
+                        }}
                         className="w-full h-full object-cover"
                       />
                     ) : (
