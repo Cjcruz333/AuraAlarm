@@ -27,7 +27,8 @@ const DEFAULT_DATA = {
   payments: [],
   referralRewards: [],
   trialConsumedEmails: [],
-  trialDeviceHashes: []
+  trialDeviceHashes: [],
+  uploadedPhotos: []
 };
 
 const cloneData = data => JSON.parse(JSON.stringify(data));
@@ -129,6 +130,21 @@ export class Database {
         notes TEXT,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
       )
+    `);
+
+    // Dedicated table for durable user-uploaded photos (separate from user/alarm records)
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS uploaded_photos (
+        filename VARCHAR(255) PRIMARY KEY,
+        user_id VARCHAR(64) NOT NULL,
+        mime_type VARCHAR(64) NOT NULL,
+        data BYTEA NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      )
+    `);
+    await this.pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_uploaded_photos_user_id ON uploaded_photos (user_id)
     `);
 
     const result = await this.pool.query(
@@ -239,6 +255,96 @@ export class Database {
       data[collection] = (data[collection] || []).filter(item => !filterFn(item));
       return beforeCount > data[collection].length;
     });
+  }
+
+  // --- Durable Photo Storage (PostgreSQL uploaded_photos table, or uploadedPhotos in local mode) ---
+  async savePhoto({ filename, userId, mimeType, buffer }) {
+    const cleanName = path.basename(String(filename || ''));
+    const sizeBytes = buffer.length;
+    if (this.pool) {
+      await this.pool.query(
+        `INSERT INTO uploaded_photos (filename, user_id, mime_type, data, size_bytes)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (filename) DO UPDATE
+           SET user_id = EXCLUDED.user_id, mime_type = EXCLUDED.mime_type, data = EXCLUDED.data, size_bytes = EXCLUDED.size_bytes`,
+        [cleanName, String(userId), mimeType, buffer, sizeBytes]
+      );
+      return { filename: cleanName, userId: String(userId), mimeType, sizeBytes };
+    }
+    return this.mutate(data => {
+      if (!data.uploadedPhotos) data.uploadedPhotos = [];
+      data.uploadedPhotos = data.uploadedPhotos.filter(p => p.filename !== cleanName);
+      const record = {
+        filename: cleanName,
+        userId: String(userId),
+        mimeType,
+        dataBase64: buffer.toString('base64'),
+        sizeBytes,
+        createdAt: new Date().toISOString()
+      };
+      data.uploadedPhotos.push(record);
+      return record;
+    });
+  }
+
+  async getPhoto(filename) {
+    const cleanName = path.basename(String(filename || ''));
+    if (!cleanName) return null;
+    if (this.pool) {
+      const res = await this.pool.query(
+        `SELECT filename, user_id, mime_type, data, size_bytes FROM uploaded_photos WHERE filename = $1`,
+        [cleanName]
+      );
+      if (res.rows.length === 0) return null;
+      const row = res.rows[0];
+      return {
+        filename: row.filename,
+        userId: row.user_id,
+        mimeType: row.mime_type,
+        buffer: Buffer.isBuffer(row.data) ? row.data : Buffer.from(row.data),
+        sizeBytes: row.size_bytes
+      };
+    }
+    const item = (this.data.uploadedPhotos || []).find(p => p.filename === cleanName);
+    if (!item) return null;
+    return {
+      filename: item.filename,
+      userId: item.userId,
+      mimeType: item.mimeType,
+      buffer: Buffer.from(item.dataBase64, 'base64'),
+      sizeBytes: item.sizeBytes
+    };
+  }
+
+  async countUserPhotos(userId) {
+    if (this.pool) {
+      const res = await this.pool.query(
+        `SELECT COUNT(*)::int AS cnt FROM uploaded_photos WHERE user_id = $1`,
+        [String(userId)]
+      );
+      return res.rows[0]?.cnt || 0;
+    }
+    return (this.data.uploadedPhotos || []).filter(p => String(p.userId) === String(userId)).length;
+  }
+
+  async deletePhoto(filename, userId = null) {
+    const cleanName = path.basename(String(filename || ''));
+    if (!cleanName) return false;
+    if (this.pool) {
+      const res = userId
+        ? await this.pool.query(`DELETE FROM uploaded_photos WHERE filename = $1 AND user_id = $2`, [cleanName, String(userId)])
+        : await this.pool.query(`DELETE FROM uploaded_photos WHERE filename = $1`, [cleanName]);
+      return res.rowCount > 0;
+    }
+    return this.delete('uploadedPhotos', p => p.filename === cleanName && (!userId || String(p.userId) === String(userId)));
+  }
+
+  async deleteUserPhotos(userId) {
+    if (this.pool) {
+      await this.pool.query(`DELETE FROM uploaded_photos WHERE user_id = $1`, [String(userId)]);
+      return true;
+    }
+    return this.delete('uploadedPhotos', p => String(p.userId) === String(userId));
   }
 }
 

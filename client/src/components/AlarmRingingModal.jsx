@@ -9,6 +9,7 @@ import { audioEngine } from '../services/audioService.js';
 import { getLocalGreeting } from '../utils/greeting.js';
 import { acquireScrollLock, reconcileScrollLock } from '../utils/scrollLock.js';
 import { FREE_STANDARD_SOUND_ID, hasPremiumAccess } from '../utils/planAccess.js';
+import { DEFAULT_LOVED_ONE_PHOTO } from '../utils/imageResize.js';
 
 export const AlarmRingingModal = () => {
   const { ringingAlarm, snoozeAlarm, dismissAlarm, currentTime } = useAlarm();
@@ -64,7 +65,7 @@ export const AlarmRingingModal = () => {
   // Priority: alarm specific photo > user loved one photo > default serene portrait
   const displayPhoto = api.resolveAssetUrl(ringingAlarm.photoUrl || 
     user?.lovedOne?.photoUrl || 
-    'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&auto=format&fit=crop&q=80');
+    DEFAULT_LOVED_ONE_PHOTO);
 
   const lovedOneName = ringingAlarm.lovedOneName || user?.lovedOne?.name || 'Someone Special';
   const rawMessage = ringingAlarm.customMessage || user?.lovedOne?.message || `${greeting}! Today holds limitless possibilities.`;
@@ -131,6 +132,11 @@ export const AlarmRingingModal = () => {
               <img
                 src={displayPhoto}
                 alt={lovedOneName}
+                onError={(e) => {
+                  if (e.currentTarget.src !== DEFAULT_LOVED_ONE_PHOTO) {
+                    e.currentTarget.src = DEFAULT_LOVED_ONE_PHOTO;
+                  }
+                }}
                 className="w-full h-full object-cover object-center transform transition duration-500 group-hover:scale-105"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-3 text-left">

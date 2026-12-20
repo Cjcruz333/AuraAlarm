@@ -18,6 +18,7 @@ import { BottomSheet } from './BottomSheet.jsx';
 import { api } from '../services/api.js';
 import { alarmLogService } from '../services/alarmLogService.js';
 import { triggerHaptic } from '../utils/appMode.js';
+import { DEFAULT_LOVED_ONE_PHOTO } from '../utils/imageResize.js';
 
 export const AccountSheet = ({
   isOpen,
@@ -98,6 +99,11 @@ export const AccountSheet = ({
               <img
                 src={api.resolveAssetUrl(user.lovedOne.photoUrl)}
                 alt={user.lovedOne.name || 'Profile'}
+                onError={(e) => {
+                  if (e.currentTarget.src !== DEFAULT_LOVED_ONE_PHOTO) {
+                    e.currentTarget.src = DEFAULT_LOVED_ONE_PHOTO;
+                  }
+                }}
                 className="w-full h-full object-cover"
               />
             ) : (

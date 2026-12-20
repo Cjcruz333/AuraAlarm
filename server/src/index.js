@@ -44,8 +44,34 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
-// Static uploads directory
-app.use('/uploads', express.static(UPLOADS_DIR));
+// Durable DB-backed photo serving for /uploads/:name (with disk fallback for any static receipts)
+app.get('/uploads/:name', async (req, res, next) => {
+  try {
+    const cleanName = path.basename(String(req.params.name || ''));
+    if (!cleanName || cleanName !== req.params.name || cleanName.includes('..')) {
+      return res.status(404).send('Not found');
+    }
+    const photo = await db.getPhoto(cleanName);
+    if (photo && photo.buffer) {
+      res.setHeader('Content-Type', photo.mimeType || 'image/jpeg');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      return res.send(photo.buffer);
+    }
+    return next();
+  } catch (err) {
+    console.error('Serve uploaded photo error:', err);
+    return res.status(500).send('Failed to load image');
+  }
+});
+
+// Static uploads directory (for non-DB files like receipts; never lists directories)
+app.use('/uploads', express.static(UPLOADS_DIR, {
+  setHeaders: (res) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  }
+}));
+app.use('/uploads', (req, res) => res.status(404).send('Not found'));
 
 // Download Android APK
 app.get(['/api/download/app', '/download/app', '/download/auraalarm.apk', '/auraalarm.apk'], (req, res) => {
