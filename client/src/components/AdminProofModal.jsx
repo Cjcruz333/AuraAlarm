@@ -29,8 +29,51 @@ export const AdminProofModal = ({ isOpen, isAdmin, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [downloadingCsv, setDownloadingCsv] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedReceipt, setSelectedReceipt] = useState(null);
+  const [selectedReceipt, setSelectedReceipt] = useState(null); // { url, isPdf, error, loading }
   const [actionMsg, setActionMsg] = useState('');
+
+  const closeReceiptModal = () => {
+    setSelectedReceipt((prev) => {
+      if (prev?.url && prev.url.startsWith('blob:')) {
+        URL.revokeObjectURL(prev.url);
+      }
+      return null;
+    });
+  };
+
+  const openReceiptPreview = async (receiptUrl) => {
+    setSelectedReceipt({ url: null, isPdf: false, error: '', loading: true });
+    try {
+      const fullUrl = api.resolveAssetUrl(receiptUrl);
+      const res = await fetch(fullUrl, {
+        headers: api.token ? { Authorization: `Bearer ${api.token}` } : {}
+      });
+      if (!res.ok) {
+        setSelectedReceipt({
+          url: null,
+          isPdf: false,
+          loading: false,
+          error: 'Receipt unavailable. Verify the credit in Fidelity Bank.'
+        });
+        return;
+      }
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      setSelectedReceipt({
+        url: objectUrl,
+        isPdf: blob.type === 'application/pdf' || String(receiptUrl).toLowerCase().endsWith('.pdf'),
+        loading: false,
+        error: ''
+      });
+    } catch {
+      setSelectedReceipt({
+        url: null,
+        isPdf: false,
+        loading: false,
+        error: 'Receipt unavailable. Verify the credit in Fidelity Bank.'
+      });
+    }
+  };
   const [processingId, setProcessingId] = useState(null);
   const [filter, setFilter] = useState('pending'); // 'pending' | 'all' | 'approved' | 'rejected'
 
@@ -386,7 +429,7 @@ export const AdminProofModal = ({ isOpen, isAdmin, onClose }) => {
                     <div>
                       {item.receiptUrl ? (
                         <button
-                          onClick={() => setSelectedReceipt(api.resolveAssetUrl(item.receiptUrl))}
+                          onClick={() => openReceiptPreview(item.receiptUrl)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-semibold transition-all"
                         >
                           <Eye className="w-3.5 h-3.5 text-indigo-400" />
@@ -523,23 +566,51 @@ export const AdminProofModal = ({ isOpen, isAdmin, onClose }) => {
           document.body
         )}
 
-        {/* Modal for viewing receipt image enlarged */}
+        {/* Modal for viewing receipt image or PDF (fetched with admin token into a blob URL) */}
         {selectedReceipt && (
           <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/90">
-            <div className="relative max-w-2xl max-h-[85vh] bg-slate-950 p-4 rounded-2xl border border-slate-700 flex flex-col">
+            <div className="relative max-w-2xl w-full max-h-[85vh] bg-slate-950 p-4 rounded-2xl border border-slate-700 flex flex-col">
               <button
-                onClick={() => setSelectedReceipt(null)}
+                onClick={closeReceiptModal}
                 className="absolute top-2 right-2 p-1.5 rounded-lg bg-slate-800 text-white hover:bg-slate-700"
               >
                 <X className="w-5 h-5" />
               </button>
               <h4 className="text-xs font-bold text-slate-300 mb-2">Customer Transfer Receipt Screenshot</h4>
               <div className="overflow-auto max-h-[75vh]">
-                <img
-                  src={selectedReceipt}
-                  alt="Transfer Receipt"
-                  className="w-full object-contain rounded-xl"
-                />
+                {selectedReceipt.loading ? (
+                  <p className="text-xs text-slate-400 py-8 text-center">Loading receipt...</p>
+                ) : selectedReceipt.error ? (
+                  <p className="text-sm text-amber-300 font-semibold py-8 text-center">
+                    {selectedReceipt.error}
+                  </p>
+                ) : selectedReceipt.isPdf ? (
+                  <div className="py-6 text-center space-y-3">
+                    <p className="text-xs text-slate-300">PDF receipt loaded.</p>
+                    <a
+                      href={selectedReceipt.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      download="receipt.pdf"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Open / Download PDF Receipt</span>
+                    </a>
+                  </div>
+                ) : (
+                  <img
+                    src={selectedReceipt.url}
+                    alt="Transfer Receipt"
+                    onError={() => setSelectedReceipt({
+                      url: null,
+                      isPdf: false,
+                      loading: false,
+                      error: 'Receipt unavailable. Verify the credit in Fidelity Bank.'
+                    })}
+                    className="w-full object-contain rounded-xl"
+                  />
+                )}
               </div>
             </div>
           </div>

@@ -17,7 +17,7 @@ import feedbackRoutes from './routes/feedback.js';
 import subscriptionRoutes from './routes/subscriptions.js';
 import referralRoutes from './routes/referrals.js';
 import { db, UPLOADS_DIR } from './db.js';
-import { subscriberMiddleware } from './middleware/auth.js';
+import { adminMiddleware, subscriberMiddleware } from './middleware/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,7 +44,30 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
-// Durable DB-backed photo serving for /uploads/:name (with disk fallback for any static receipts)
+// Admin-only DB-backed receipt serving for /uploads/receipts/:name (never falls back to public disk)
+app.get('/uploads/receipts/:name', adminMiddleware, async (req, res) => {
+  try {
+    const cleanName = path.basename(String(req.params.name || ''));
+    if (!cleanName || cleanName !== req.params.name || cleanName.includes('..')) {
+      return res.status(404).send('Not found');
+    }
+    const receipt = await db.getReceipt(cleanName);
+    if (!receipt || !receipt.buffer) {
+      return res.status(404).send('Receipt not found');
+    }
+    res.setHeader('Content-Type', receipt.mimeType || 'image/jpeg');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    return res.send(receipt.buffer);
+  } catch (err) {
+    console.error('Serve uploaded receipt error:', err);
+    return res.status(500).send('Failed to load receipt');
+  }
+});
+app.use('/uploads/receipts', adminMiddleware, (req, res) => res.status(404).send('Not found'));
+
+// Durable DB-backed photo serving for /uploads/:name (photos only; receipts handled above)
 app.get('/uploads/:name', async (req, res, next) => {
   try {
     const cleanName = path.basename(String(req.params.name || ''));

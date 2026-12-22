@@ -11,33 +11,48 @@ import { sendPaymentConfirmationEmail } from '../services/mailer.js';
 
 const router = express.Router();
 
-// Ensure receipts directory exists
-const RECEIPTS_DIR = path.join(UPLOADS_DIR, 'receipts');
-if (!fs.existsSync(RECEIPTS_DIR)) {
-  fs.mkdirSync(RECEIPTS_DIR, { recursive: true });
-}
+export const MAX_RECEIPT_BYTES = 3 * 1024 * 1024; // 3 MB
+export const MAX_RECEIPTS_PER_USER = 20;
 
-// Multer storage for payment proof receipts
-const receiptStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, RECEIPTS_DIR);
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    cb(null, `proof-${Date.now()}-${uuidv4().slice(0, 8)}${ext}`);
+export function detectReceiptMimeType(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return { mime: null, ext: null, isHeic: false };
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return { mime: 'image/jpeg', ext: '.jpg', isHeic: false };
   }
-});
-
-const uploadReceipt = multer({
-  storage: receiptStorage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/') || file.mimetype === 'application/pdf') {
-      cb(null, true);
-    } else {
-      cb(new Error('Please upload an image screenshot (JPG, PNG, WEBP) or PDF receipt'));
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47 &&
+    buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a
+  ) {
+    return { mime: 'image/png', ext: '.png', isHeic: false };
+  }
+  // WebP: RIFF....WEBP
+  if (
+    buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46 &&
+    buffer[8] === 0x57 && buffer[9] === 0x45 && buffer[10] === 0x42 && buffer[11] === 0x50
+  ) {
+    return { mime: 'image/webp', ext: '.webp', isHeic: false };
+  }
+  // PDF: %PDF-
+  if (
+    buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46 && buffer[4] === 0x2d
+  ) {
+    return { mime: 'application/pdf', ext: '.pdf', isHeic: false };
+  }
+  // HEIC / HEIF
+  if (buffer.slice(4, 8).toString('ascii') === 'ftyp') {
+    const brand = buffer.slice(8, 12).toString('ascii').toLowerCase();
+    if (['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'].includes(brand)) {
+      return { mime: null, ext: null, isHeic: true };
     }
   }
+  return { mime: null, ext: null, isHeic: false };
+}
+
+const uploadReceipt = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_RECEIPT_BYTES }
 });
 
 // Worldwide Supported Currencies & Exchange Rates (relative to USD)
@@ -198,24 +213,58 @@ router.get('/my-status', authMiddleware, (req, res) => {
 });
 
 // POST /api/subscriptions/upload-receipt
-// Upload receipt screenshot / debit alert proof
-router.post('/upload-receipt', authMiddleware, uploadReceipt.single('receipt'), (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'Please select a receipt image or screenshot to upload' });
-    }
+// Upload receipt screenshot / PDF proof (stored durably in DB, admin-only access, max 3 MB)
+router.post('/upload-receipt', authMiddleware, (req, res) => {
+  uploadReceipt.single('receipt')(req, res, async (uploadErr) => {
+    try {
+      if (uploadErr) {
+        if (uploadErr.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({ error: 'Receipt file is too large. Please upload a JPG, PNG, WebP, or PDF file under 3 MB.' });
+        }
+        return res.status(400).json({ error: uploadErr.message || 'Invalid receipt upload.' });
+      }
+      if (!req.file || !req.file.buffer) {
+        return res.status(400).json({ error: 'Please select a receipt image or PDF to upload.' });
+      }
+      if (req.file.buffer.length > MAX_RECEIPT_BYTES) {
+        return res.status(400).json({ error: 'Receipt file is too large. Please upload a JPG, PNG, WebP, or PDF file under 3 MB.' });
+      }
 
-    const receiptUrl = `/uploads/receipts/${req.file.filename}`;
-    res.json({
-      success: true,
-      receiptUrl,
-      filename: req.file.filename,
-      message: 'Payment receipt uploaded successfully'
-    });
-  } catch (err) {
-    console.error('Upload receipt error:', err);
-    res.status(500).json({ error: err.message || 'Failed to upload receipt' });
-  }
+      const detected = detectReceiptMimeType(req.file.buffer);
+      if (detected.isHeic) {
+        return res.status(400).json({ error: 'HEIC images are not supported. Please upload a JPG, PNG, WebP screenshot, or PDF receipt.' });
+      }
+      if (!detected.mime) {
+        return res.status(400).json({ error: 'Unsupported file type. Please upload a JPG, PNG, WebP image, or PDF receipt.' });
+      }
+
+      const existingCount = await db.countUserReceipts(req.user.id);
+      if (existingCount >= MAX_RECEIPTS_PER_USER) {
+        return res.status(400).json({
+          error: `Receipt limit reached (max ${MAX_RECEIPTS_PER_USER} receipts per account). Please contact support if you need help verifying a transfer.`
+        });
+      }
+
+      const filename = `proof-${uuidv4()}${detected.ext}`;
+      await db.saveReceipt({
+        filename,
+        userId: req.user.id,
+        mimeType: detected.mime,
+        buffer: req.file.buffer
+      });
+
+      const receiptUrl = `/uploads/receipts/${filename}`;
+      return res.json({
+        success: true,
+        receiptUrl,
+        filename,
+        message: 'Payment receipt uploaded successfully'
+      });
+    } catch (err) {
+      console.error('Upload receipt error:', err);
+      return res.status(500).json({ error: err.message || 'Failed to upload receipt' });
+    }
+  });
 });
 
 // POST /api/subscriptions/submit-proof
