@@ -28,7 +28,8 @@ const DEFAULT_DATA = {
   referralRewards: [],
   trialConsumedEmails: [],
   trialDeviceHashes: [],
-  uploadedPhotos: []
+  uploadedPhotos: [],
+  uploadedReceipts: []
 };
 
 const cloneData = data => JSON.parse(JSON.stringify(data));
@@ -145,6 +146,21 @@ export class Database {
     `);
     await this.pool.query(`
       CREATE INDEX IF NOT EXISTS idx_uploaded_photos_user_id ON uploaded_photos (user_id)
+    `);
+
+    // Dedicated table for durable admin-only payment proof receipts
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS uploaded_receipts (
+        filename VARCHAR(255) PRIMARY KEY,
+        user_id VARCHAR(64) NOT NULL,
+        mime_type VARCHAR(64) NOT NULL,
+        data BYTEA NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      )
+    `);
+    await this.pool.query(`
+      CREATE INDEX IF NOT EXISTS idx_uploaded_receipts_user_id ON uploaded_receipts (user_id)
     `);
 
     const result = await this.pool.query(
@@ -345,6 +361,84 @@ export class Database {
       return true;
     }
     return this.delete('uploadedPhotos', p => String(p.userId) === String(userId));
+  }
+
+  // --- Durable Admin-Only Receipt Storage (PostgreSQL uploaded_receipts table, or uploadedReceipts in local mode) ---
+  async saveReceipt({ filename, userId, mimeType, buffer }) {
+    const cleanName = path.basename(String(filename || ''));
+    const sizeBytes = buffer.length;
+    if (this.pool) {
+      await this.pool.query(
+        `INSERT INTO uploaded_receipts (filename, user_id, mime_type, data, size_bytes)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (filename) DO UPDATE
+           SET user_id = EXCLUDED.user_id, mime_type = EXCLUDED.mime_type, data = EXCLUDED.data, size_bytes = EXCLUDED.size_bytes`,
+        [cleanName, String(userId), mimeType, buffer, sizeBytes]
+      );
+      return { filename: cleanName, userId: String(userId), mimeType, sizeBytes };
+    }
+    return this.mutate(data => {
+      if (!data.uploadedReceipts) data.uploadedReceipts = [];
+      data.uploadedReceipts = data.uploadedReceipts.filter(r => r.filename !== cleanName);
+      const record = {
+        filename: cleanName,
+        userId: String(userId),
+        mimeType,
+        dataBase64: buffer.toString('base64'),
+        sizeBytes,
+        createdAt: new Date().toISOString()
+      };
+      data.uploadedReceipts.push(record);
+      return record;
+    });
+  }
+
+  async getReceipt(filename) {
+    const cleanName = path.basename(String(filename || ''));
+    if (!cleanName) return null;
+    if (this.pool) {
+      const res = await this.pool.query(
+        `SELECT filename, user_id, mime_type, data, size_bytes FROM uploaded_receipts WHERE filename = $1`,
+        [cleanName]
+      );
+      if (res.rows.length === 0) return null;
+      const row = res.rows[0];
+      return {
+        filename: row.filename,
+        userId: row.user_id,
+        mimeType: row.mime_type,
+        buffer: Buffer.isBuffer(row.data) ? row.data : Buffer.from(row.data),
+        sizeBytes: row.size_bytes
+      };
+    }
+    const item = (this.data.uploadedReceipts || []).find(r => r.filename === cleanName);
+    if (!item) return null;
+    return {
+      filename: item.filename,
+      userId: item.userId,
+      mimeType: item.mimeType,
+      buffer: Buffer.from(item.dataBase64, 'base64'),
+      sizeBytes: item.sizeBytes
+    };
+  }
+
+  async countUserReceipts(userId) {
+    if (this.pool) {
+      const res = await this.pool.query(
+        `SELECT COUNT(*)::int AS cnt FROM uploaded_receipts WHERE user_id = $1`,
+        [String(userId)]
+      );
+      return res.rows[0]?.cnt || 0;
+    }
+    return (this.data.uploadedReceipts || []).filter(r => String(r.userId) === String(userId)).length;
+  }
+
+  async deleteUserReceipts(userId) {
+    if (this.pool) {
+      await this.pool.query(`DELETE FROM uploaded_receipts WHERE user_id = $1`, [String(userId)]);
+      return true;
+    }
+    return this.delete('uploadedReceipts', r => String(r.userId) === String(userId));
   }
 }
 

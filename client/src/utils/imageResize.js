@@ -6,7 +6,7 @@ const isHeicFile = (file) => {
   return type === 'image/heic' || type === 'image/heif' || name.endsWith('.heic') || name.endsWith('.heif');
 };
 
-export async function resizeImageToJpeg(file, { maxDim = 600, quality = 0.85 } = {}) {
+export async function resizeImageToJpeg(file, { maxDim = 600, quality = 0.85, maxBytes = 1024 * 1024, filename = 'photo.jpg' } = {}) {
   if (!file) throw new Error('No image selected.');
 
   const heic = isHeicFile(file);
@@ -61,14 +61,15 @@ export async function resizeImageToJpeg(file, { maxDim = 600, quality = 0.85 } =
     });
 
     let blob = await toJpegBlob(quality);
-    if (blob.size > 950 * 1024) {
+    if (blob.size > maxBytes * 0.95) {
       blob = await toJpegBlob(0.7);
     }
-    if (blob.size > 1024 * 1024) {
-      throw new Error('Processed photo is still over 1 MB. Please choose a smaller image.');
+    if (blob.size > maxBytes) {
+      const mb = Math.round((maxBytes / (1024 * 1024)) * 10) / 10;
+      throw new Error(`Processed image is still over ${mb} MB. Please choose a smaller file.`);
     }
 
-    return new File([blob], 'photo.jpg', { type: 'image/jpeg' });
+    return new File([blob], filename, { type: 'image/jpeg' });
   } finally {
     URL.revokeObjectURL(objectUrl);
   }

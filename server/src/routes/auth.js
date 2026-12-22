@@ -825,6 +825,7 @@ const deleteUserAccountHandler = async (req, res) => {
     }
 
     await db.deleteUserPhotos(userId);
+    await db.deleteUserReceipts(userId);
 
     // Delete all records from database collections
     await db.delete('alarms', a => a.userId === userId);

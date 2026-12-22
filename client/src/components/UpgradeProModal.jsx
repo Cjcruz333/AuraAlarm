@@ -26,6 +26,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { BottomSheet } from './BottomSheet.jsx';
 import { useAppMode } from '../utils/appMode.js';
+import { resizeImageToJpeg } from '../utils/imageResize.js';
 
 export const VIP_HOME_STARTING_LABEL = 'From $3.99 / ₦5,800';
 const SHOW_LEGACY_PAYMENT_TABS = false;
@@ -232,24 +233,41 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
     }
   };
 
-  const handleReceiptFileChange = (e) => {
+  const handleReceiptFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setErrorMsg('');
 
-    if (file.size > 10 * 1024 * 1024) {
-      setErrorMsg('File too large. Please select a receipt image under 10MB.');
+    const MAX_RECEIPT_BYTES = 3 * 1024 * 1024;
+    const isPdf = file.type === 'application/pdf' || String(file.name || '').toLowerCase().endsWith('.pdf');
+
+    if (isPdf) {
+      if (file.size > MAX_RECEIPT_BYTES) {
+        setReceiptFile(null);
+        setReceiptPreview(null);
+        setErrorMsg('PDF receipt is too large. Please upload a PDF under 3 MB, or take a screenshot of it instead.');
+        return;
+      }
+      setReceiptFile(file);
+      setReceiptPreview(null);
       return;
     }
 
-    setReceiptFile(file);
-    setErrorMsg('');
-
-    if (file.type.startsWith('image/')) {
+    try {
+      const resizedFile = await resizeImageToJpeg(file, {
+        maxDim: 1600,
+        quality: 0.8,
+        maxBytes: MAX_RECEIPT_BYTES,
+        filename: 'receipt.jpg'
+      });
+      setReceiptFile(resizedFile);
       const reader = new FileReader();
       reader.onload = () => setReceiptPreview(reader.result);
-      reader.readAsDataURL(file);
-    } else {
+      reader.readAsDataURL(resizedFile);
+    } catch (err) {
+      setReceiptFile(null);
       setReceiptPreview(null);
+      setErrorMsg(err.message || 'Please choose a JPG, PNG, WebP screenshot, or PDF under 3 MB.');
     }
   };
 
@@ -491,14 +509,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               {pendingProof.receiptUrl && (
                 <div className="pt-2 border-t border-slate-800 flex items-center justify-between">
                   <span className="text-[11px] text-slate-400">Attached Receipt Screenshot:</span>
-                  <a
-                    href={api.resolveAssetUrl(pendingProof.receiptUrl)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-indigo-400 hover:text-indigo-300 text-xs font-semibold underline flex items-center gap-1"
-                  >
-                    <span>View Image</span>
-                  </a>
+                  <span className="text-emerald-300 text-xs font-semibold">Receipt attached</span>
                 </div>
               )}
             </div>
