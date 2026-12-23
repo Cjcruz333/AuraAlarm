@@ -487,7 +487,7 @@ test('card initialize amount equals bank proof amount for all 3 plans (5800, 870
       assert.equal(initJson.amountNGN, expectedAmounts[plan.id]);
       assert.equal(proofJson.proof.amount, expectedAmounts[plan.id]);
       assert.equal(initJson.amountNGN, proofJson.proof.amount);
-      assert.equal(initJson.amountNGN, getPriceInCurrency(plan.baseUSD, 'NGN'));
+      assert.equal(initJson.amountNGN, plan.priceNGN);
       assert.equal(initializedAmountKobo, proofJson.proof.amount * 100);
       assert.deepEqual(initializedChannels, ['card']);
     }
@@ -665,5 +665,135 @@ test('GET /api/subscriptions/plans returns updated Fidelity Bank PLC details', a
     assert.equal(json.bankDetails.accountNumber, '6674010964');
     assert.equal(json.bankDetails.bankName, 'Fidelity Bank PLC');
     assert.equal(json.bankDetails.accountName, 'CHIEMERIA JOHN OKEKE');
+  });
+});
+
+test('Region pricing: Nigeria (5800/8700/71100) vs International (8700/13000/107300) and server enforces exact saved amount', async () => {
+  await withPaystackServer(async ({ baseUrl, originalFetch }) => {
+    const ngUser = { id: 'ng-u1', email: 'ng@example.com', username: 'nguser', isPro: false };
+    const usUser = { id: 'us-u1', email: 'us@example.com', username: 'ususer', isPro: false };
+    db.data.users.push(ngUser, usUser);
+    const ngToken = makeToken(ngUser);
+    const usToken = makeToken(usUser);
+
+    const expectedNG = { pro_monthly: 5800, pro_duo: 8700, pro_lifetime: 71100 };
+    const expectedIntl = { pro_monthly: 8700, pro_duo: 13000, pro_lifetime: 107300 };
+
+    // 1. /plans returns NG for NG header and for missing header (fail-safe)
+    for (const headers of [{ 'cf-ipcountry': 'NG' }, {}]) {
+      const r = await originalFetch(`${baseUrl}/plans?currency=NGN`, { headers });
+      assert.equal(r.status, 200);
+      const j = await r.json();
+      assert.equal(j.isNigeria, true);
+      assert.equal(j.pricingRegion, 'NG');
+      assert.equal(j.countrySource, headers['cf-ipcountry'] ? 'cf-ipcountry' : 'default');
+      for (const p of j.plans) {
+        assert.equal(p.localPrice, expectedNG[p.id]);
+        assert.equal(p.checkoutPriceNGN, expectedNG[p.id]);
+      }
+    }
+
+    // 2. /plans returns INTL for US header
+    const usPlansRes = await originalFetch(`${baseUrl}/plans?currency=NGN`, {
+      headers: { 'cf-ipcountry': 'US' }
+    });
+    assert.equal(usPlansRes.status, 200);
+    const usPlansJson = await usPlansRes.json();
+    assert.equal(usPlansJson.isNigeria, false);
+    assert.equal(usPlansJson.pricingRegion, 'INTL');
+    assert.equal(usPlansJson.countrySource, 'cf-ipcountry');
+    for (const p of usPlansJson.plans) {
+      assert.equal(p.localPrice, expectedIntl[p.id]);
+      assert.equal(p.checkoutPriceNGN, expectedIntl[p.id]);
+    }
+
+    // 2b. submit-proof (bank transfer) is blocked for non-Nigeria users (403)
+    const usProofRes = await originalFetch(`${baseUrl}/submit-proof`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${usToken}`, 'cf-ipcountry': 'US' },
+      body: JSON.stringify({
+        planId: 'pro_monthly',
+        currency: 'NGN',
+        senderName: 'Foreign User',
+        senderBank: 'Fidelity Bank',
+        transactionReference: 'US_CHEAT_PROOF_1234'
+      })
+    });
+    assert.equal(usProofRes.status, 403);
+
+    // 3. /paystack/initialize uses fixed NG vs INTL prices strictly from server header
+    let lastInitKobo = null;
+    global.fetch = async (url, opts) => {
+      if (String(url) === 'https://api.paystack.co/transaction/initialize') {
+        const sent = JSON.parse(opts.body);
+        lastInitKobo = sent.amount;
+        return {
+          ok: true,
+          json: async () => ({ status: true, data: { authorization_url: `https://checkout.paystack.com/${sent.reference}` } })
+        };
+      }
+      return originalFetch(url, opts);
+    };
+
+    for (const plan of SUBSCRIPTION_PLANS) {
+      const ngInit = await originalFetch(`${baseUrl}/paystack/initialize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ngToken}`, 'cf-ipcountry': 'NG' },
+        body: JSON.stringify({ planId: plan.id, amount: 100, pricingRegion: 'NG' })
+      });
+      assert.equal(ngInit.status, 200);
+      const ngJson = await ngInit.json();
+      assert.equal(ngJson.amountNGN, expectedNG[plan.id]);
+      assert.equal(lastInitKobo, expectedNG[plan.id] * 100);
+
+      const usInit = await originalFetch(`${baseUrl}/paystack/initialize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${usToken}`, 'cf-ipcountry': 'US' },
+        body: JSON.stringify({ planId: plan.id, expectedAmountNGN: expectedIntl[plan.id], amount: 100, pricingRegion: 'NG' })
+      });
+      assert.equal(usInit.status, 200);
+      const usJson = await usInit.json();
+      assert.equal(usJson.amountNGN, expectedIntl[plan.id]);
+      assert.equal(usJson.pricingRegion, 'INTL');
+      assert.equal(lastInitKobo, expectedIntl[plan.id] * 100);
+    }
+
+    // 3b. Old app outside Nigeria (missing or mismatched expectedAmountNGN) is refused
+    const usMissingExpected = await originalFetch(`${baseUrl}/paystack/initialize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${usToken}`, 'cf-ipcountry': 'US' },
+      body: JSON.stringify({ planId: 'pro_monthly' })
+    });
+    assert.equal(usMissingExpected.status, 409);
+    assert.equal((await usMissingExpected.json()).error, 'Please update the app or use auraalarm.com');
+
+    const usWrongExpected = await originalFetch(`${baseUrl}/paystack/initialize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${usToken}`, 'cf-ipcountry': 'US' },
+      body: JSON.stringify({ planId: 'pro_monthly', expectedAmountNGN: 5800 })
+    });
+    assert.equal(usWrongExpected.status, 409);
+    assert.equal((await usWrongExpected.json()).error, 'Please update the app or use auraalarm.com');
+
+    // 4. Foreign user attempting to confirm with NG amount (5800) instead of INTL (8700) is rejected
+    const intlTx = db.findOne('transactions', t => t.userId === usUser.id && t.planId === 'pro_monthly');
+    const cheatBody = JSON.stringify({
+      event: 'charge.success',
+      data: {
+        reference: intlTx.reference,
+        status: 'success',
+        amount: 580000,
+        currency: 'NGN',
+        metadata: { userId: usUser.id, planId: 'pro_monthly', pricingRegion: 'NG' }
+      }
+    });
+    const cheatRes = await originalFetch(`${baseUrl}/paystack-webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-paystack-signature': signWebhook(cheatBody) },
+      body: cheatBody
+    });
+    assert.equal(cheatRes.status, 200);
+    assert.equal((await cheatRes.json()).ignored, true);
+    assert.equal(db.findOne('users', u => u.id === usUser.id).isPro, false);
   });
 });

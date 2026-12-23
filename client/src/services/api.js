@@ -366,10 +366,10 @@ class ApiService {
     });
   }
 
-  async initializePaystackCheckout(planId) {
+  async initializePaystackCheckout(planId, expectedAmountNGN) {
     return await this.request('/subscriptions/paystack/initialize', {
       method: 'POST',
-      body: JSON.stringify({ planId })
+      body: JSON.stringify({ planId, expectedAmountNGN })
     });
   }
 

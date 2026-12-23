@@ -28,7 +28,8 @@ import { BottomSheet } from './BottomSheet.jsx';
 import { useAppMode } from '../utils/appMode.js';
 import { resizeImageToJpeg } from '../utils/imageResize.js';
 
-export const VIP_HOME_STARTING_LABEL = 'From $3.99 / ₦5,800';
+export const VIP_HOME_STARTING_LABEL = 'From ₦5,800';
+export const VIP_HOME_STARTING_LABEL_INTL = 'From ₦8,700 (about $5.99)';
 const SHOW_LEGACY_PAYMENT_TABS = false;
 const SHOW_CARD_CHECKOUT = true;
 
@@ -83,8 +84,9 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
   
   const [currency, setCurrency] = useState('NGN');
   const [detectedLocation, setDetectedLocation] = useState('');
+  const [isNigeria, setIsNigeria] = useState(true);
   const [selectedPlanId, setSelectedPlanId] = useState('pro_duo');
-  const [paymentTab, setPaymentTab] = useState('bank'); // Default to bank transfer
+  const [paymentTab, setPaymentTab] = useState('bank'); // Default to bank transfer for Nigeria
   
   // Bank details state (server value wins over DEFAULT_BANK_DETAILS)
   const [bankDetails, setBankDetails] = useState(DEFAULT_BANK_DETAILS);
@@ -176,16 +178,24 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
     }
   }, [isOpen]);
 
-  // Fetch server bankDetails when modal opens (server value wins over DEFAULT_BANK_DETAILS)
+  // Fetch server bankDetails and server-decided pricing region when modal opens
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
     api.getSubscriptionPlans().then(res => {
-      if (cancelled || !res?.bankDetails) return;
-      setBankDetails(prev => ({
-        ...prev,
-        ...res.bankDetails
-      }));
+      if (cancelled) return;
+      if (res?.bankDetails) {
+        setBankDetails(prev => ({
+          ...prev,
+          ...res.bankDetails
+        }));
+      }
+      if (typeof res?.isNigeria === 'boolean') {
+        setIsNigeria(res.isNigeria);
+        if (!res.isNigeria) {
+          setPaymentTab('card');
+        }
+      }
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [isOpen]);
@@ -276,7 +286,9 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
       id: 'pro_monthly',
       name: 'VIP Monthly',
       tagline: 'Individual Circadian & Sleep Master',
-      baseUSD: 3.99,
+      baseUSD: 5.99,
+      priceNGN: 5800,
+      priceNGNIntl: 8700,
       period: '/ month',
       badge: null,
       highlight: false,
@@ -292,7 +304,9 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
       id: 'pro_duo',
       name: 'Aura Duo Couples Pass',
       tagline: 'Connect 2 Accounts with Live Safe Pings',
-      baseUSD: 5.99,
+      baseUSD: 8.99,
+      priceNGN: 8700,
+      priceNGNIntl: 13000,
       period: '/ month',
       badge: 'MOST POPULAR',
       highlight: true,
@@ -308,7 +322,9 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
       id: 'pro_lifetime',
       name: 'Founder Lifetime VIP',
       tagline: 'Pay Once, Enjoy Unlimited Access Forever',
-      baseUSD: 49.00,
+      baseUSD: 73.99,
+      priceNGN: 71100,
+      priceNGNIntl: 107300,
       period: 'one-time',
       badge: 'BEST VALUE',
       highlight: false,
@@ -326,15 +342,17 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
 
   const currentPlan = plans.find(p => p.id === selectedPlanId) || plans[1];
   const currInfo = CURRENCIES[currency] || CURRENCIES.USD;
+  const getPlanNgn = (plan) => (isNigeria ? plan.priceNGN : plan.priceNGNIntl);
 
-  const calculatePrice = (baseUSD) => {
+  const calculatePrice = (baseUSD, planObj = currentPlan) => {
+    if (currency === 'NGN') return getPlanNgn(planObj).toLocaleString();
     const raw = baseUSD * currInfo.rate;
-    if (currency === 'NGN') return (Math.round(raw / 100) * 100).toLocaleString();
     if (currency === 'INR' || currency === 'JPY' || currency === 'KES') return Math.round(raw).toLocaleString();
     return (Math.round(raw * 100) / 100).toFixed(2);
   };
 
-  const displayPrice = `${currInfo.symbol}${calculatePrice(currentPlan.baseUSD)}`;
+  const displayPrice = `${currInfo.symbol}${calculatePrice(currentPlan.baseUSD, currentPlan)}`;
+  const activePaymentTab = isNigeria ? paymentTab : 'card';
 
   // --- SUBMIT PROOF OF PAYMENT (STRICT: DOES NOT GRANT ACCESS UNTIL VERIFIED) ---
   const handleSubmitBankProof = async (e) => {
@@ -404,15 +422,15 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
     }
   };
 
-  // --- Hosted Paystack Card Checkout Handler ---
-  const cardNgnPrice = Math.round((currentPlan.baseUSD * CURRENCIES.NGN.rate) / 100) * 100;
+  // --- Hosted Paystack Card Checkout Handler (server decides exact NGN amount) ---
+  const cardNgnPrice = getPlanNgn(currentPlan);
 
   const handleProcessCardPayment = async () => {
     setIsProcessing(true);
     setErrorMsg('');
 
     try {
-      const res = await api.initializePaystackCheckout(currentPlan.id);
+      const res = await api.initializePaystackCheckout(currentPlan.id, cardNgnPrice);
       if (!res?.authorizationUrl) {
         throw new Error('Could not open Paystack checkout. Please try again or use bank transfer.');
       }
@@ -668,7 +686,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               {plans.map((plan) => {
                 const isSelected = selectedPlanId === plan.id;
-                const priceFormatted = `${currInfo.symbol}${calculatePrice(plan.baseUSD)}`;
+                const priceFormatted = `${currInfo.symbol}${calculatePrice(plan.baseUSD, plan)}`;
 
                 return (
                   <div
@@ -699,6 +717,11 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                       <div className="my-2">
                         <span className="text-2xl font-extrabold text-white font-mono">{priceFormatted}</span>
                         <span className="text-[11px] text-slate-400 ml-1 font-medium">{plan.period}</span>
+                        {!isNigeria && (
+                          <p className="text-[10px] text-indigo-300 mt-1">
+                            about ${plan.baseUSD.toFixed(2)}, charged in naira; your bank&apos;s rate and fees apply
+                          </p>
+                        )}
                       </div>
 
                       <p className="text-[11px] text-slate-400 mb-3">{plan.tagline}</p>
@@ -730,26 +753,28 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               </div>
 
               {/* Method Tabs */}
-              <div className={`grid gap-2 ${SHOW_LEGACY_PAYMENT_TABS ? 'grid-cols-2 sm:grid-cols-4' : SHOW_CARD_CHECKOUT ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                <button
-                  type="button"
-                  onClick={() => setPaymentTab('bank')}
-                  className={`flex flex-col items-center justify-center p-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
-                    paymentTab === 'bank'
-                      ? 'bg-amber-500/20 text-amber-300 border-amber-500 shadow-md ring-1 ring-amber-500/50'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <Building2 className="w-4 h-4 text-amber-400 mb-1" />
-                  <span>Fidelity Bank & USSD (₦ NGN)</span>
-                </button>
+              <div className={`grid gap-2 ${SHOW_LEGACY_PAYMENT_TABS ? 'grid-cols-2 sm:grid-cols-4' : (isNigeria && SHOW_CARD_CHECKOUT) ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                {isNigeria && (
+                  <button
+                    type="button"
+                    onClick={() => setPaymentTab('bank')}
+                    className={`flex flex-col items-center justify-center p-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
+                      activePaymentTab === 'bank'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500 shadow-md ring-1 ring-amber-500/50'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Building2 className="w-4 h-4 text-amber-400 mb-1" />
+                    <span>Fidelity Bank & USSD (₦ NGN)</span>
+                  </button>
+                )}
 
                 {SHOW_CARD_CHECKOUT && (
                   <button
                     type="button"
                     onClick={() => setPaymentTab('card')}
                     className={`flex flex-col items-center justify-center p-2.5 rounded-xl text-xs font-bold border transition-all text-center ${
-                      paymentTab === 'card'
+                      activePaymentTab === 'card'
                         ? 'bg-indigo-600/30 text-white border-indigo-500 shadow-md ring-1 ring-indigo-500/50'
                         : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
                     }`}
@@ -790,8 +815,8 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                 )}
               </div>
 
-              {/* TAB 1: DIRECT FIDELITY BANK TRANSFER & PROOF SUBMISSION */}
-              {paymentTab === 'bank' && (
+              {/* TAB 1: DIRECT FIDELITY BANK TRANSFER & PROOF SUBMISSION (Nigeria only) */}
+              {isNigeria && activePaymentTab === 'bank' && (
                 <div className="space-y-4 pt-1">
 
                   {/* 3. SAY WHAT THEY GET: Plan Summary Box */}
@@ -1022,7 +1047,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               )}
 
               {/* TAB 2: PAYSTACK HOSTED CARD CHECKOUT */}
-              {SHOW_CARD_CHECKOUT && paymentTab === 'card' && (
+              {SHOW_CARD_CHECKOUT && activePaymentTab === 'card' && (
                 <div className="space-y-3.5 pt-2">
                   <div className="p-4 rounded-2xl bg-slate-950/90 border border-indigo-500/30 space-y-2.5">
                     <div className="flex items-center justify-between text-xs text-slate-200 font-bold">
@@ -1034,6 +1059,11 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                     <p className="text-xs text-slate-300 leading-relaxed">
                       You will be taken to Paystack&apos;s secure checkout page to pay <strong>₦{cardNgnPrice.toLocaleString()}</strong> for <strong>{currentPlan.name}</strong>. International Visa and Mastercard cards (USA, UK, EU, and worldwide) are supported and billed in NGN.
                     </p>
+                    {!isNigeria && (
+                      <p className="text-[11px] text-indigo-300 font-medium leading-relaxed">
+                        about $5.99 / $8.99 / $73.99, charged in naira; your bank&apos;s rate and fees apply.
+                      </p>
+                    )}
                     {isAppMode && (
                       <p className="text-[11px] text-amber-300 leading-relaxed">
                         Checkout opens in your phone browser. Once payment succeeds, return to AuraAlarm and your VIP access will update automatically.
@@ -1245,7 +1275,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               )}
 
               {/* 2. LINK THE RULES & REFUND POLICY */}
-              {paymentTab !== 'card' && (
+              {activePaymentTab !== 'card' && (
                 <div className="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-2.5 text-xs">
                   <p className="text-[11px] text-slate-300">
                     <strong>Refund Policy:</strong> If you are not satisfied, email us at{' '}
@@ -1297,17 +1327,17 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               ) : (
               <button
                 type="button"
-                onClick={paymentTab === 'card' ? handleProcessCardPayment : handleSubmitBankProof}
-                disabled={isProcessing || (paymentTab !== 'card' && !agreedToPaymentRules)}
+                onClick={activePaymentTab === 'card' ? handleProcessCardPayment : handleSubmitBankProof}
+                disabled={isProcessing || (activePaymentTab !== 'card' && !agreedToPaymentRules)}
                 className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-extrabold text-sm shadow-xl shadow-amber-500/20 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isProcessing ? (
-                  <span>{paymentTab === 'card' ? 'Redirecting to Paystack...' : 'Submitting Proof for Verification...'}</span>
+                  <span>{activePaymentTab === 'card' ? 'Redirecting to Paystack...' : 'Submitting Proof for Verification...'}</span>
                 ) : (
                   <>
-                    {paymentTab === 'card' ? <CreditCard className="w-4 h-4 stroke-[2.5]" /> : <Upload className="w-4 h-4 stroke-[2.5]" />}
+                    {activePaymentTab === 'card' ? <CreditCard className="w-4 h-4 stroke-[2.5]" /> : <Upload className="w-4 h-4 stroke-[2.5]" />}
                     <span>
-                      {paymentTab === 'bank'
+                      {activePaymentTab === 'bank'
                         ? `Submit Proof of Payment for Verification (${displayPrice})`
                         : `Pay ₦${cardNgnPrice.toLocaleString()} by Card (Paystack)`}
                     </span>
@@ -1317,9 +1347,11 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
               </button>
               )}
 
-              {SHOW_CARD_CHECKOUT && paymentTab === 'card' && (
+              {SHOW_CARD_CHECKOUT && activePaymentTab === 'card' && (
                 <p className="text-[11px] text-center text-slate-400">
-                  Billed in NGN. Your bank converts the amount.
+                  {isNigeria
+                    ? 'Billed in NGN. Your bank converts the amount.'
+                    : "about $5.99 / $8.99 / $73.99, charged in naira; your bank's rate and fees apply."}
                 </p>
               )}
 

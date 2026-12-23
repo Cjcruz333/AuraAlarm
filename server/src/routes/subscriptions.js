@@ -71,15 +71,16 @@ export const SUPPORTED_CURRENCIES = {
   JPY: { symbol: '¥', name: 'Japanese Yen', rate: 154, flag: '🇯🇵' }
 };
 
-// Base Plans in USD & localized defaults
+// Base Plans with fixed USD display estimates and fixed NGN amounts (Nigeria vs International)
 export const SUBSCRIPTION_PLANS = [
   {
     id: 'pro_monthly',
     name: 'Aura Pro Monthly',
     tagline: 'Personal Circadian & Sleep Master',
-    baseUSD: 3.99,
-    priceUSD: 3.99,
-    priceNGN: 3000,
+    baseUSD: 5.99,
+    priceUSD: 5.99,
+    priceNGN: 5800,
+    priceNGNIntl: 8700,
     interval: 'month',
     badge: 'PRO',
     highlight: false,
@@ -96,9 +97,10 @@ export const SUBSCRIPTION_PLANS = [
     id: 'pro_duo',
     name: 'Aura Duo Couples Pass',
     tagline: 'Best for Partners, Couples & Families',
-    baseUSD: 5.99,
-    priceUSD: 5.99,
-    priceNGN: 4500,
+    baseUSD: 8.99,
+    priceUSD: 8.99,
+    priceNGN: 8700,
+    priceNGNIntl: 13000,
     interval: 'month',
     badge: 'DUO VIP',
     highlight: true,
@@ -115,9 +117,10 @@ export const SUBSCRIPTION_PLANS = [
     id: 'pro_lifetime',
     name: 'Founder Lifetime VIP Pass',
     tagline: 'Pay Once, Own AuraAlarm Forever',
-    baseUSD: 49.00,
-    priceUSD: 49.00,
-    priceNGN: 40000,
+    baseUSD: 73.99,
+    priceUSD: 73.99,
+    priceNGN: 71100,
+    priceNGNIntl: 107300,
     interval: 'lifetime',
     badge: 'FOUNDER VIP',
     highlight: false,
@@ -132,7 +135,31 @@ export const SUBSCRIPTION_PLANS = [
   }
 ];
 
-// Helper to calculate price in any currency
+// Detect visitor country strictly on the server from Cloudflare/proxy header.
+// Fails safe to 'NG' when the header is missing or unknown (XX / T1) so Nigerian users
+// are never accidentally overcharged or blocked from Fidelity Bank transfer.
+export function hasCfCountryHeader(req) {
+  const raw = String(req?.headers?.['cf-ipcountry'] || '').trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(raw) && raw !== 'XX' && raw !== 'T1';
+}
+
+export function detectRequestCountry(req) {
+  const raw = String(req?.headers?.['cf-ipcountry'] || '').trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(raw) && raw !== 'XX' && raw !== 'T1') {
+    return raw;
+  }
+  return 'NG';
+}
+
+export function isNigeriaRegion(countryCode) {
+  return String(countryCode || 'NG').trim().toUpperCase() === 'NG';
+}
+
+export function getPlanNgnPrice(plan, isNigeria = true) {
+  return isNigeria ? plan.priceNGN : plan.priceNGNIntl;
+}
+
+// Helper to calculate price in any currency (non-NGN display conversions)
 export function getPriceInCurrency(baseUSD, currency) {
   const curr = SUPPORTED_CURRENCIES[currency] || SUPPORTED_CURRENCIES.USD;
   const raw = baseUSD * curr.rate;
@@ -151,15 +178,25 @@ export const BANK_DETAILS = {
 // GET /api/subscriptions/plans
 router.get('/plans', (req, res) => {
   const currency = req.query.currency || 'USD';
+  const country = detectRequestCountry(req);
+  const countrySource = hasCfCountryHeader(req) ? 'cf-ipcountry' : 'default';
+  const isNigeria = isNigeriaRegion(country);
+  const pricingRegion = isNigeria ? 'NG' : 'INTL';
+
   const plansWithCurrency = SUBSCRIPTION_PLANS.map(p => ({
     ...p,
+    checkoutPriceNGN: getPlanNgnPrice(p, isNigeria),
     currency,
-    localPrice: getPriceInCurrency(p.baseUSD, currency),
+    localPrice: currency === 'NGN' ? getPlanNgnPrice(p, isNigeria) : getPriceInCurrency(p.baseUSD, currency),
     symbol: SUPPORTED_CURRENCIES[currency]?.symbol || '$'
   }));
 
   res.json({
     success: true,
+    country,
+    countrySource,
+    isNigeria,
+    pricingRegion,
     plans: plansWithCurrency,
     supportedCurrencies: SUPPORTED_CURRENCIES,
     activeCurrency: currency,
@@ -303,7 +340,14 @@ router.post('/submit-proof', authMiddleware, async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const amount = getPriceInCurrency(plan.baseUSD, currency);
+    const country = detectRequestCountry(req);
+    if (!isNigeriaRegion(country)) {
+      return res.status(403).json({
+        error: 'Bank transfer is available for Nigerian bank accounts only. Please use Pay by Card.'
+      });
+    }
+
+    const amount = currency === 'NGN' ? plan.priceNGN : getPriceInCurrency(plan.baseUSD, currency);
     const proofId = uuidv4();
     const now = new Date().toISOString();
 
@@ -498,8 +542,15 @@ async function finalizePaystackPayment({ reference, payment, expectedUserId = nu
     return { status: 404, error: 'User not found' };
   }
 
-  const expectedAmountNGN = getPriceInCurrency(plan.baseUSD, 'NGN');
-  const expectedKobo = Math.round(expectedAmountNGN * 100);
+  const isIntlFromTxOrMeta = existingTx?.pricingRegion
+    ? existingTx.pricingRegion === 'INTL'
+    : payment?.metadata?.pricingRegion === 'INTL';
+  const expectedAmountNGN = existingTx?.amount
+    ? Number(existingTx.amount)
+    : getPlanNgnPrice(plan, !isIntlFromTxOrMeta);
+  const expectedKobo = existingTx?.amountKobo
+    ? Number(existingTx.amountKobo)
+    : Math.round(expectedAmountNGN * 100);
   if (
     payment?.status !== 'success' ||
     payment?.reference !== reference ||
@@ -570,10 +621,23 @@ router.post('/paystack/initialize', authMiddleware, async (req, res) => {
       return res.status(503).json({ error: 'Card payments are not configured. Please use bank transfer instead.' });
     }
 
+    const country = detectRequestCountry(req);
+    const isNigeria = isNigeriaRegion(country);
+    const pricingRegion = isNigeria ? 'NG' : 'INTL';
     const reference = `aura_${uuidv4().replace(/-/g, '')}`;
-    const amountNGN = getPriceInCurrency(plan.baseUSD, 'NGN');
+    const amountNGN = getPlanNgnPrice(plan, isNigeria);
     const amountKobo = Math.round(amountNGN * 100);
     const nowIso = new Date().toISOString();
+
+    // Prevent old apps outside Nigeria from displaying NG prices while charging INTL prices
+    if (!isNigeria) {
+      const clientExpected = req.body?.expectedAmountNGN;
+      if (clientExpected === undefined || clientExpected === null || Number(clientExpected) !== amountNGN) {
+        return res.status(409).json({
+          error: 'Please update the app or use auraalarm.com'
+        });
+      }
+    }
 
     await db.insert('transactions', {
       id: uuidv4(),
@@ -586,6 +650,8 @@ router.post('/paystack/initialize', authMiddleware, async (req, res) => {
       amount: amountNGN,
       amountKobo,
       currency: 'NGN',
+      country,
+      pricingRegion,
       paymentMethod: 'paystack_hosted_checkout',
       status: 'pending_gateway',
       createdAt: nowIso
@@ -606,7 +672,9 @@ router.post('/paystack/initialize', authMiddleware, async (req, res) => {
         callback_url: 'https://auraalarm.com/?payment=paystack',
         metadata: {
           userId: user.id,
-          planId: plan.id
+          planId: plan.id,
+          pricingRegion,
+          country
         }
       })
     });
@@ -622,6 +690,8 @@ router.post('/paystack/initialize', authMiddleware, async (req, res) => {
       reference,
       planId: plan.id,
       amountNGN,
+      pricingRegion,
+      country,
       currency: 'NGN'
     });
   } catch (err) {
