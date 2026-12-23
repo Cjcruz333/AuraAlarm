@@ -96,20 +96,18 @@ export const SUBSCRIPTION_PLANS = [
   {
     id: 'pro_duo',
     name: 'Aura Duo Couples Pass',
-    tagline: 'Best for Partners, Couples & Families',
+    tagline: 'Currently unavailable for new purchases',
+    availableForPurchase: false,
     baseUSD: 8.99,
     priceUSD: 8.99,
     priceNGN: 8700,
     priceNGNIntl: 13000,
     interval: 'month',
     badge: 'DUO VIP',
-    highlight: true,
+    highlight: false,
     features: [
-      'Everything in Aura Pro for 2 Linked Accounts',
-      'Automated Wake-Up SMS/WhatsApp Companion Alerts',
-      'Live "Arrived Safely" Proximity Beacon',
-      'Shared Morning Streak & Daily Inspiration Notes',
-      'Synchronized Calendar Schedule Export (.ics)',
+      'Everything in Aura Pro for your account',
+      'In-app check-in history (no SMS or WhatsApp alerts)',
       'VIP Priority Support directly with Developer'
     ]
   },
@@ -321,6 +319,11 @@ router.post('/submit-proof', authMiddleware, async (req, res) => {
     const plan = SUBSCRIPTION_PLANS.find(p => p.id === planId);
     if (!plan) {
       return res.status(400).json({ error: 'Invalid subscription plan' });
+    }
+    if (plan.availableForPurchase === false) {
+      return res.status(400).json({
+        error: 'Aura Duo is temporarily unavailable for new purchases. Please choose VIP Monthly or Founder Lifetime VIP.'
+      });
     }
 
     if (!senderName || senderName.trim().length < 3) {
@@ -609,6 +612,11 @@ router.post('/paystack/initialize', authMiddleware, async (req, res) => {
     const plan = SUBSCRIPTION_PLANS.find(p => p.id === planId);
     if (!plan) {
       return res.status(400).json({ error: 'Invalid subscription plan' });
+    }
+    if (plan.availableForPurchase === false) {
+      return res.status(400).json({
+        error: 'Aura Duo is temporarily unavailable for new purchases. Please choose VIP Monthly or Founder Lifetime VIP.'
+      });
     }
 
     const user = db.findOne('users', u => u.id === req.user.id);

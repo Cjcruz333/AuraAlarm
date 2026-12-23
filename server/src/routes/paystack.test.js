@@ -437,7 +437,7 @@ test('card initialize amount equals bank proof amount for all 3 plans (5800, 870
       pro_lifetime: 71100
     };
 
-    for (const plan of SUBSCRIPTION_PLANS) {
+    for (const plan of SUBSCRIPTION_PLANS.filter(p => p.availableForPurchase !== false)) {
       const proofRes = await originalFetch(`${baseUrl}/submit-proof`, {
         method: 'POST',
         headers: {
@@ -735,7 +735,7 @@ test('Region pricing: Nigeria (5800/8700/71100) vs International (8700/13000/107
       return originalFetch(url, opts);
     };
 
-    for (const plan of SUBSCRIPTION_PLANS) {
+    for (const plan of SUBSCRIPTION_PLANS.filter(p => p.availableForPurchase !== false)) {
       const ngInit = await originalFetch(`${baseUrl}/paystack/initialize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ngToken}`, 'cf-ipcountry': 'NG' },
@@ -774,6 +774,29 @@ test('Region pricing: Nigeria (5800/8700/71100) vs International (8700/13000/107
     });
     assert.equal(usWrongExpected.status, 409);
     assert.equal((await usWrongExpected.json()).error, 'Please update the app or use auraalarm.com');
+
+    // 3c. New Aura Duo (pro_duo) purchases are blocked on both bank transfer and Paystack checkout
+    const duoProofRes = await originalFetch(`${baseUrl}/submit-proof`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ngToken}`, 'cf-ipcountry': 'NG' },
+      body: JSON.stringify({
+        planId: 'pro_duo',
+        currency: 'NGN',
+        senderName: 'Test Sender',
+        senderBank: 'Fidelity Bank',
+        transactionReference: 'DUO_BLOCKED_1234'
+      })
+    });
+    assert.equal(duoProofRes.status, 400);
+    assert.match((await duoProofRes.json()).error, /unavailable/i);
+
+    const duoInitRes = await originalFetch(`${baseUrl}/paystack/initialize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ngToken}`, 'cf-ipcountry': 'NG' },
+      body: JSON.stringify({ planId: 'pro_duo' })
+    });
+    assert.equal(duoInitRes.status, 400);
+    assert.match((await duoInitRes.json()).error, /unavailable/i);
 
     // 4. Foreign user attempting to confirm with NG amount (5800) instead of INTL (8700) is rejected
     const intlTx = db.findOne('transactions', t => t.userId === usUser.id && t.planId === 'pro_monthly');

@@ -1193,13 +1193,13 @@ export default function App() {
                   </div>
                   <div>
                     <h4 className="text-sm font-bold text-white flex flex-wrap items-center gap-2">
-                      <span>Unlock VIP &amp; Duo Couples Pass</span>
+                      <span>Unlock AuraAlarm VIP</span>
                       <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
                         {isNigeriaVisitor ? VIP_HOME_STARTING_LABEL : VIP_HOME_STARTING_LABEL_INTL}
                       </span>
                     </h4>
                     <p className="text-sm text-slate-300 mt-0.5">
-                      Sync wake screens with your partner, unlock 528Hz Solfeggio soundscapes, and get unlimited location arrival alarms.
+                      Unlock loved-one wake screens, 528Hz Solfeggio soundscapes, and unlimited alarms.
                     </p>
                   </div>
                 </div>

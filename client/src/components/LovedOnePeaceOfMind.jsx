@@ -107,12 +107,10 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiu
     try {
       await api.sendLovedOnePing({
         status: 'MANUAL_PEACE_OF_MIND_PING',
-        message: `${user?.name || 'Your partner'} checked in: All is peaceful and safe!`,
-        location: 'Safe Home Zone',
-        batteryLevel: '96%'
+        message: `${user?.name || 'Your partner'} checked in from the app.`
       });
       loadPings();
-      alert('🕊️ Peace of mind check-in dispatched to your loved one!');
+      alert('Check-in saved (visible in the app only — no SMS or WhatsApp is sent).');
     } catch (err) {
       console.error('Ping error:', err);
     }
@@ -306,7 +304,7 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiu
 
           <div>
             <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-              Contact Phone / SMS Notification Target
+              Contact Phone (optional &mdash; saved for reference only; no SMS or WhatsApp is sent)
             </label>
             <input
               type="text"
@@ -326,7 +324,7 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiu
                 onChange={(e) => setNotifyOnWake(e.target.checked)}
                 className="rounded text-pink-600 focus:ring-pink-500 h-4 w-4 bg-slate-900 border-slate-700"
               />
-              <span>Send automated peace-of-mind notification when alarm is dismissed</span>
+              <span>Log an in-app wake check-in when an alarm is dismissed (visible in app only)</span>
             </label>
 
             <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
@@ -336,7 +334,7 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiu
                 onChange={(e) => setShareLocation(e.target.checked)}
                 className="rounded text-pink-600 focus:ring-pink-500 h-4 w-4 bg-slate-900 border-slate-700"
               />
-              <span>Include safe location zone tag (e.g., "Home Safe Zone") in check-in</span>
+              <span>Include location name if provided when dismissing an alarm</span>
             </label>
           </div>
 
@@ -400,15 +398,20 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiu
                       </span>
                     </div>
                     <p className="text-slate-300 font-medium">{p.message}</p>
-                    <div className="flex items-center gap-2 text-[10px] text-slate-400 pt-1">
-                      <span className="flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-indigo-400" />
-                        {p.location || 'Safe Location'}
-                      </span>
-                      {p.batteryLevel && (
-                        <span>• Battery: {p.batteryLevel}</span>
-                      )}
-                    </div>
+                    {(p.location || p.batteryLevel) && (
+                      <div className="flex items-center gap-2 text-[10px] text-slate-400 pt-1">
+                        {p.location && (
+                          <span className="flex items-center gap-1">
+                            <MapPin className="w-3 h-3 text-indigo-400" />
+                            {p.location}
+                          </span>
+                        )}
+                        {p.batteryLevel && (
+                          <span>{p.location ? '• ' : ''}Battery: {p.batteryLevel}</span>
+                        )}
+                      </div>
+                    )}
+                    <p className="text-[10px] text-slate-500 pt-0.5">Visible in the app only</p>
                   </div>
                 ))
               )}

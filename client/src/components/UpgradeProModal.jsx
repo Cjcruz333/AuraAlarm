@@ -85,7 +85,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
   const [currency, setCurrency] = useState('NGN');
   const [detectedLocation, setDetectedLocation] = useState('');
   const [isNigeria, setIsNigeria] = useState(true);
-  const [selectedPlanId, setSelectedPlanId] = useState('pro_duo');
+  const [selectedPlanId, setSelectedPlanId] = useState('pro_monthly');
   const [paymentTab, setPaymentTab] = useState('bank'); // Default to bank transfer for Nigeria
   
   // Bank details state (server value wins over DEFAULT_BANK_DETAILS)
@@ -301,24 +301,6 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
       ]
     },
     {
-      id: 'pro_duo',
-      name: 'Aura Duo Couples Pass',
-      tagline: 'Connect 2 Accounts with Live Safe Pings',
-      baseUSD: 8.99,
-      priceNGN: 8700,
-      priceNGNIntl: 13000,
-      period: '/ month',
-      badge: 'MOST POPULAR',
-      highlight: true,
-      features: [
-        'Everything in VIP for 2 Linked Devices',
-        'Automated Morning Wake-Up Companion Pings',
-        'Live "Arrived Safely" Proximity Beacon',
-        'Shared Daily Wake Streak & Inspiration Notes',
-        'Direct Priority Support with Developer'
-      ]
-    },
-    {
       id: 'pro_lifetime',
       name: 'Founder Lifetime VIP',
       tagline: 'Pay Once, Enjoy Unlimited Access Forever',
@@ -330,17 +312,17 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
       highlight: false,
       features: [
         'Zero Recurring Fees — Lifetime Access to All Features',
-        'All Future Sleep Sounds, AI Voice Drops & Updates Included',
+        'All Future Updates Included',
         'Exclusive Golden Founder Badge on Dashboard',
         'Direct 1-on-1 Support (okeke12347@gmail.com)',
-        '7-Day 100% Money-Back Guarantee'
+        '7-Day Refund Review Guarantee'
       ]
     }
   ];
 
   if (!isOpen) return null;
 
-  const currentPlan = plans.find(p => p.id === selectedPlanId) || plans[1];
+  const currentPlan = plans.find(p => p.id === selectedPlanId) || plans[0];
   const currInfo = CURRENCIES[currency] || CURRENCIES.USD;
   const getPlanNgn = (plan) => (isNigeria ? plan.priceNGN : plan.priceNGNIntl);
 
@@ -566,7 +548,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
                 Upgrade to AuraAlarm VIP
               </h2>
               <p className="text-xs sm:text-sm text-slate-300 mt-1">
-                Unlock 528Hz sleep frequencies, couples companion pings, and worldwide circadian alarms.
+                Unlock 528Hz sleep frequencies, loved-one alarm screens, and unlimited alarms.
               </p>
             </div>
 
@@ -683,7 +665,7 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
             )}
 
             {/* Plan Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {plans.map((plan) => {
                 const isSelected = selectedPlanId === plan.id;
                 const priceFormatted = `${currInfo.symbol}${calculatePrice(plan.baseUSD, plan)}`;

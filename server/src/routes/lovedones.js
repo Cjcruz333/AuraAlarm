@@ -51,10 +51,10 @@ router.post('/ping', authMiddleware, async (req, res) => {
       lovedOneName: user?.lovedOne?.name || 'Loved One',
       lovedOnePhone: user?.lovedOne?.phone || '',
       status: status || 'CHECK_IN_OK',
-      message: message || `${user?.name || 'User'} checked in safe and sound.`,
-      location: location || 'Current Location',
+      message: message || `${user?.name || 'User'} checked in.`,
+      location: location || '',
       coordinates: coordinates || null,
-      batteryLevel: batteryLevel || '100%',
+      batteryLevel: batteryLevel || '',
       timestamp: new Date().toISOString()
     };
 
