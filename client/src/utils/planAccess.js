@@ -30,7 +30,7 @@ export const isFreeTrialActive = (user, now = Date.now()) => {
 };
 
 export const hasPremiumAccess = (user, now = Date.now()) => {
-  return isFreeTrialActive(user, now) || hasPaidSubscription(user, now);
+  return isFreeTrialActive(user, now) || hasPaidSubscription(user, now) || Boolean(user?.duoProActive);
 };
 
 export const isFreePlan = (user, now = Date.now()) => !hasPremiumAccess(user, now);

@@ -102,10 +102,7 @@ export const isFreeTrialActive = (user, now = Date.now()) => {
   return Number.isFinite(trialEndsAt) && trialEndsAt > now;
 };
 
-export const isSubscriptionActive = (user, now = Date.now()) => {
-  // A user inside their free trial counts as active (Pro-equivalent)
-  if (isFreeTrialActive(user, now)) return true;
-
+export const isPaidProActive = (user, now = Date.now()) => {
   if (!user?.isPro || user.username === 'demo' || user.subscriptionStatus !== 'active') {
     return false;
   }
@@ -116,6 +113,27 @@ export const isSubscriptionActive = (user, now = Date.now()) => {
 
   const expiresAt = Date.parse(user.proExpiresAt || '');
   return Number.isFinite(expiresAt) && expiresAt > now;
+};
+
+export const isDuoPartnerProActive = (user, now = Date.now()) => {
+  if (!user?.duoLinkId || !user?.duoSponsorUserId || user.username === 'demo') {
+    return false;
+  }
+  const link = db.findOne(
+    'duoLinks',
+    l => l.id === user.duoLinkId && l.status === 'active' && l.ownerUserId === user.duoSponsorUserId && l.partnerUserId === user.id
+  );
+  if (!link) return false;
+  const sponsor = db.findOne('users', u => u.id === user.duoSponsorUserId);
+  if (!sponsor || sponsor.proPlan !== 'pro_duo') return false;
+  return isPaidProActive(sponsor, now);
+};
+
+export const isSubscriptionActive = (user, now = Date.now()) => {
+  // A user inside their free trial counts as active (Pro-equivalent)
+  if (isFreeTrialActive(user, now)) return true;
+  if (isPaidProActive(user, now)) return true;
+  return isDuoPartnerProActive(user, now);
 };
 
 export const subscriberMiddleware = (req, res, next) => {

@@ -44,6 +44,62 @@ const AlarmContext = createContext(null);
 
 export const AlarmProvider = ({ children }) => {
   const { user, setUser } = useAuth();
+  const PENDING_DISMISS_KEY = 'aura_pending_alarm_dismissals';
+
+  const queuePendingDismissal = (alarmId) => {
+    try {
+      const existing = JSON.parse(localStorage.getItem(PENDING_DISMISS_KEY) || '[]');
+      existing.push({ alarmId, queuedAt: new Date().toISOString() });
+      localStorage.setItem(PENDING_DISMISS_KEY, JSON.stringify(existing.slice(-20)));
+    } catch {}
+  };
+
+  const flushPendingDismissals = async () => {
+    if (!user) return;
+    let queue = [];
+    try {
+      queue = JSON.parse(localStorage.getItem(PENDING_DISMISS_KEY) || '[]');
+    } catch {
+      return;
+    }
+    if (!Array.isArray(queue) || queue.length === 0) return;
+
+    const remaining = [];
+    for (const item of queue) {
+      try {
+        const dismissRes = await api.dismissAlarm(item.alarmId, {});
+        if (typeof dismissRes?.streak === 'number') {
+          setUser?.(prev => prev ? {
+            ...prev,
+            streak: dismissRes.streak,
+            bestStreak: dismissRes.bestStreak ?? prev.bestStreak,
+            totalWakes: dismissRes.totalWakes ?? prev.totalWakes,
+            lastAwakeDate: dismissRes.lastAwakeDate ?? prev.lastAwakeDate
+          } : prev);
+        }
+      } catch {
+        remaining.push(item);
+      }
+    }
+    try {
+      localStorage.setItem(PENDING_DISMISS_KEY, JSON.stringify(remaining));
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    flushPendingDismissals();
+    const onOnline = () => flushPendingDismissals();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') flushPendingDismissals();
+    };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [user?.id]);
   const { snoozeDurationMinutes, t } = useSettings();
   const [alarms, setAlarms] = useState([]);
   const [alarmsLoading, setAlarmsLoading] = useState(false);
@@ -468,7 +524,7 @@ export const AlarmProvider = ({ children }) => {
     const isGuestAlarm = !user || String(current?.id || '').startsWith('guest-');
     if (current?.id && !isGuestAlarm && !isTestPreview) {
       try {
-        const dismissRes = await api.dismissAlarm(current.id, { locationName: 'Home Base' });
+        const dismissRes = await api.dismissAlarm(current.id, {});
         if (typeof dismissRes?.streak === 'number') {
           setUser?.(prev => prev ? {
             ...prev,
@@ -479,7 +535,8 @@ export const AlarmProvider = ({ children }) => {
           } : prev);
         }
       } catch (err) {
-        console.warn('Could not record alarm dismissal to server:', err);
+        console.warn('Could not record alarm dismissal to server; queued for retry:', err);
+        queuePendingDismissal(current.id);
       }
     }
 

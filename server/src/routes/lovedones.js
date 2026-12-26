@@ -2,29 +2,9 @@ import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db.js';
 import { authMiddleware } from '../middleware/auth.js';
+import { getActiveDuoLinkForUser, canShareInDuo } from './duo.js';
 
 const router = express.Router();
-
-// Seed initial peace of mind ping
-const seedDefaultPings = (userId) => {
-  const existing = db.find('lovedOnePings', p => p.userId === userId);
-  if (existing.length === 0) {
-    db.insert('lovedOnePings', {
-      id: 'ping-1',
-      userId,
-      userName: 'Alex Johnson',
-      lovedOneName: 'Sarah',
-      status: 'AWAKE_AND_HEALTHY',
-      message: 'Alex woke up on time at 6:30 AM! Morning hydration completed.',
-      location: 'Central Residence (Safe Zone)',
-      batteryLevel: '94%',
-      timestamp: new Date(Date.now() - 3600000 * 4).toISOString()
-    });
-  }
-};
-if (process.env.NODE_ENV !== 'production' && !process.env.DATABASE_URL) {
-  seedDefaultPings('demo-user-id');
-}
 
 // GET /loved-ones/pings - Get history of wake and peace-of-mind check-ins
 router.get('/pings', authMiddleware, (req, res) => {
@@ -38,28 +18,28 @@ router.get('/pings', authMiddleware, (req, res) => {
   }
 });
 
-// POST /loved-ones/ping - Trigger manual or automated peace of mind check-in
+// POST /loved-ones/ping - Record manual "I'm safe" check-in (in-app only; no SMS or location tracking)
 router.post('/ping', authMiddleware, async (req, res) => {
   try {
-    const { status, message, location, coordinates, batteryLevel } = req.body;
+    const { status, message } = req.body || {};
     const user = db.findOne('users', u => u.id === req.user.id);
+    const activeLink = getActiveDuoLinkForUser(req.user.id);
+    const sharedWithDuo = activeLink ? canShareInDuo(activeLink, req.user.id) : false;
 
     const newPing = {
       id: uuidv4(),
       userId: req.user.id,
       userName: user?.name || user?.username || 'User',
-      lovedOneName: user?.lovedOne?.name || 'Loved One',
-      lovedOnePhone: user?.lovedOne?.phone || '',
+      lovedOneName: user?.lovedOne?.name || 'Partner',
       status: status || 'CHECK_IN_OK',
-      message: message || `${user?.name || 'User'} checked in.`,
-      location: location || '',
-      coordinates: coordinates || null,
-      batteryLevel: batteryLevel || '',
+      message: message || `${user?.name || user?.username || 'Your partner'} checked in from the app.`,
+      location: 'In-app check-in',
+      sharedWithDuo,
       timestamp: new Date().toISOString()
     };
 
     await db.insert('lovedOnePings', newPing);
-    res.status(201).json({ ping: newPing, message: 'Peace-of-mind check-in dispatched!' });
+    res.status(201).json({ ping: newPing, message: 'Check-in saved in the app.' });
   } catch (err) {
     console.error('Create ping error:', err);
     res.status(500).json({ error: 'Failed to record check-in' });

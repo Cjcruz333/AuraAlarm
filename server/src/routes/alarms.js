@@ -11,6 +11,7 @@ import {
   isSubscriptionActive,
   subscriberMiddleware
 } from '../middleware/auth.js';
+import { getActiveDuoLinkForUser, canShareInDuo } from './duo.js';
 
 const router = express.Router();
 
@@ -381,19 +382,20 @@ router.post('/:id/dismiss', authMiddleware, async (req, res) => {
       });
     }
 
-    // Record loved one ping if notification enabled
-    if (user.lovedOne && user.lovedOne.notifyOnWake) {
+    // Record in-app wake-up ping if enabled (respects Duo sharing toggle; no SMS or location tracking)
+    const activeLink = getActiveDuoLinkForUser(user.id);
+    const sharedWithDuo = activeLink ? canShareInDuo(activeLink, user.id) : false;
+    if ((user.lovedOne && user.lovedOne.notifyOnWake) || sharedWithDuo) {
       await db.insert('lovedOnePings', {
         id: uuidv4(),
         userId: user.id,
         userName: user.name || user.username,
-        lovedOneName: user.lovedOne.name,
-        lovedOnePhone: user.lovedOne.phone,
+        lovedOneName: user.lovedOne?.name || 'Partner',
         timestamp: new Date().toISOString(),
         status: 'WOKE_UP_ON_TIME',
-        message: `${user.name || user.username} just woke up on time! All is safe and sound.`,
-        location: user.lovedOne.shareLocation ? (locationName || 'Home / Verified Device') : 'Private',
-        coordinates: user.lovedOne.shareLocation ? coordinates : null
+        message: `${user.name || user.username} woke up and dismissed their alarm.`,
+        location: 'In-app wake-up',
+        sharedWithDuo
       });
     }
 

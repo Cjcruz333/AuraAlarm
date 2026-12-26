@@ -15,6 +15,7 @@ import {
   canonicalizeEmail,
   hashDeviceId,
   isAdminUser,
+  isDuoPartnerProActive,
   normalizeEmail,
   optionalAuthMiddleware,
   subscriberMiddleware
@@ -50,7 +51,11 @@ const toSafeUser = user => {
   delete userSafe.trialDeviceHash;
   delete userSafe.canonicalEmail;
   delete userSafe.authVersion;
-  return { ...userSafe, isAdmin: isAdminUser(user) };
+  return {
+    ...userSafe,
+    isAdmin: isAdminUser(user),
+    duoProActive: isDuoPartnerProActive(user)
+  };
 };
 
 const sha256Hex = (value) => createHash('sha256').update(String(value)).digest('hex');

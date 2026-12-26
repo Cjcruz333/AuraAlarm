@@ -16,6 +16,7 @@ import statsRoutes from './routes/stats.js';
 import feedbackRoutes from './routes/feedback.js';
 import subscriptionRoutes from './routes/subscriptions.js';
 import referralRoutes from './routes/referrals.js';
+import duoRoutes from './routes/duo.js';
 import { db, UPLOADS_DIR } from './db.js';
 import { adminMiddleware, subscriberMiddleware } from './middleware/auth.js';
 
@@ -119,6 +120,7 @@ app.use('/api/stats', subscriberMiddleware, statsRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/referrals', referralRoutes);
+app.use('/api/duo', duoRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

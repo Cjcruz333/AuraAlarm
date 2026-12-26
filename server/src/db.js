@@ -21,6 +21,7 @@ const DEFAULT_DATA = {
   fitnessLogs: [],
   nutritionLogs: [],
   lovedOnePings: [],
+  duoLinks: [],
   feedbackMessages: [],
   subscriptions: [],
   transactions: [],

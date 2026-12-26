@@ -302,6 +302,37 @@ class ApiService {
     });
   }
 
+  // --- Aura Duo Stage 1 (in-app invite/accept/unlink/sharing/feed) ---
+  async getDuoStatus() {
+    return await this.request('/duo/status');
+  }
+
+  async createDuoInvite() {
+    return await this.request('/duo/invite', { method: 'POST' });
+  }
+
+  async acceptDuoInvite(code) {
+    return await this.request('/duo/accept', {
+      method: 'POST',
+      body: JSON.stringify({ code })
+    });
+  }
+
+  async unlinkDuo() {
+    return await this.request('/duo/unlink', { method: 'POST' });
+  }
+
+  async setDuoSharing(enabled) {
+    return await this.request('/duo/sharing', {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled: Boolean(enabled) })
+    });
+  }
+
+  async getDuoFeed() {
+    return await this.request('/duo/feed');
+  }
+
   // --- Fitness & Nutrition ---
   async getFitnessPlans() {
     return await this.request('/fitness/plans');
