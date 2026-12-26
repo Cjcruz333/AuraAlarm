@@ -6,12 +6,14 @@ const resolveBaseUrl = () => {
   if (typeof envUrl === 'string' && envUrl.trim().startsWith('http')) {
     return envUrl.trim().replace(/\/+$/, '');
   }
-  // Hardcoded absolute production URL as guaranteed fallback
-  return 'https://auraalarm.onrender.com/api';
+  // Hardcoded absolute production Worker proxy URL as guaranteed fallback
+  return 'https://auraalarm-health-proxy-test.okeke12347.workers.dev/api';
 };
 
 const BASE_URL = resolveBaseUrl();
-const API_ORIGIN = /^https?:\/\//i.test(BASE_URL) ? new URL(BASE_URL).origin : 'https://auraalarm.onrender.com';
+const API_ORIGIN = /^https?:\/\//i.test(BASE_URL)
+  ? new URL(BASE_URL).origin
+  : 'https://auraalarm-health-proxy-test.okeke12347.workers.dev';
 
 class ApiService {
   constructor() {
@@ -97,8 +99,15 @@ class ApiService {
   }
 
   resolveAssetUrl(url) {
-    if (typeof url !== 'string' || !url.startsWith('/uploads/')) return url;
-    return API_ORIGIN ? `${API_ORIGIN}${url}` : url;
+    if (typeof url !== 'string') return url;
+    if (url.startsWith('/uploads/')) {
+      return API_ORIGIN ? `${API_ORIGIN}${url}` : url;
+    }
+    const renderUploadPrefix = 'https://auraalarm.onrender.com/uploads/';
+    if (url.startsWith(renderUploadPrefix) && API_ORIGIN) {
+      return `${API_ORIGIN}/uploads/${url.slice(renderUploadPrefix.length)}`;
+    }
+    return url;
   }
 
   // --- Auth & Profile ---

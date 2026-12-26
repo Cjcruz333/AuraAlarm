@@ -14,7 +14,7 @@
     "redirects": [
       {
         "source": "/api/:path*",
-        "destination": "https://auraalarm.onrender.com/api/:path*",
+        "destination": "https://auraalarm-health-proxy-test.okeke12347.workers.dev/api/:path*",
         "type": 307
       },
       {
