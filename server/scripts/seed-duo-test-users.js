@@ -15,6 +15,10 @@ if (!ownerPassword || !partnerPassword) {
   process.exit(1);
 }
 
+if (ownerPassword !== ownerPassword.trim() || partnerPassword !== partnerPassword.trim()) {
+  console.warn('Warning: one of the test password env vars has leading or trailing whitespace. Login does not trim passwords.');
+}
+
 await db.initialize();
 
 const nowIso = new Date().toISOString();
@@ -26,67 +30,118 @@ const partnerHash = await bcrypt.hash(partnerPassword, 10);
 
 const ownerEmail = 'duo-owner@test.auraalarm.local';
 const partnerEmail = 'duo-partner@test.auraalarm.local';
+const ownerUsername = 'duo_test_owner';
+const partnerUsername = 'duo_test_partner';
 
 await db.mutate(data => {
   if (!data.users) data.users = [];
-  data.users = data.users.filter(u => u.email !== ownerEmail && u.email !== partnerEmail);
 
-  data.users.push({
-    id: uuidv4(),
-    username: 'duo_test_owner',
-    name: 'Duo Test Owner',
-    email: ownerEmail,
-    passwordHash: ownerHash,
-    role: 'user',
-    emailVerified: true,
-    isPro: true,
-    proPlan: 'pro_duo',
-    proPlanName: 'Aura Duo Couples Pass',
-    proBadge: 'DUO VIP',
-    subscriptionStatus: 'active',
-    proExpiresAt: ownerExpiresIso,
-    streak: 0,
-    bestStreak: 0,
-    totalWakes: 0,
-    awakeDates: [],
-    lastAwakeDate: null,
-    lovedOne: {
-      name: 'Duo Test Partner',
-      relationship: 'Partner',
-      message: 'Good morning!',
-      notifyOnWake: true,
-      shareLocation: false
-    },
-    createdAt: nowIso
-  });
+  const upsert = (matchFn, build) => {
+    const idx = data.users.findIndex(matchFn);
+    if (idx >= 0) {
+      data.users[idx] = { ...data.users[idx], ...build(data.users[idx]) };
+    } else {
+      data.users.push(build(null));
+    }
+  };
 
-  data.users.push({
-    id: uuidv4(),
-    username: 'duo_test_partner',
-    name: 'Duo Test Partner',
-    email: partnerEmail,
-    passwordHash: partnerHash,
-    role: 'user',
-    emailVerified: true,
-    isPro: false,
-    proPlan: null,
-    subscriptionStatus: 'free',
-    trialEndsAt: expiredTrialIso,
-    streak: 0,
-    bestStreak: 0,
-    totalWakes: 0,
-    awakeDates: [],
-    lastAwakeDate: null,
-    lovedOne: {
+  upsert(
+    u => String(u.email || '').trim().toLowerCase() === ownerEmail || String(u.username || '').trim().toLowerCase() === ownerUsername,
+    existing => ({
+      id: existing?.id || uuidv4(),
+      username: ownerUsername,
       name: 'Duo Test Owner',
-      relationship: 'Partner',
-      message: 'Good morning!',
-      notifyOnWake: true,
-      shareLocation: false
-    },
-    createdAt: nowIso
-  });
+      email: ownerEmail,
+      passwordHash: ownerHash,
+      role: 'user',
+      emailVerified: true,
+      isPro: true,
+      proPlan: 'pro_duo',
+      proPlanName: 'Aura Duo Couples Pass',
+      proBadge: 'DUO VIP',
+      subscriptionStatus: 'active',
+      proExpiresAt: ownerExpiresIso,
+      streak: existing?.streak ?? 0,
+      bestStreak: existing?.bestStreak ?? 0,
+      totalWakes: existing?.totalWakes ?? 0,
+      awakeDates: Array.isArray(existing?.awakeDates) ? existing.awakeDates : [],
+      lastAwakeDate: existing?.lastAwakeDate ?? null,
+      lovedOne: existing?.lovedOne || {
+        name: 'Duo Test Partner',
+        relationship: 'Partner',
+        message: 'Good morning!',
+        notifyOnWake: true,
+        shareLocation: false
+      },
+      createdAt: existing?.createdAt || nowIso
+    })
+  );
+
+  upsert(
+    u => String(u.email || '').trim().toLowerCase() === partnerEmail || String(u.username || '').trim().toLowerCase() === partnerUsername,
+    existing => ({
+      id: existing?.id || uuidv4(),
+      username: partnerUsername,
+      name: 'Duo Test Partner',
+      email: partnerEmail,
+      passwordHash: partnerHash,
+      role: 'user',
+      emailVerified: true,
+      isPro: false,
+      proPlan: null,
+      subscriptionStatus: 'free',
+      trialEndsAt: expiredTrialIso,
+      streak: existing?.streak ?? 0,
+      bestStreak: existing?.bestStreak ?? 0,
+      totalWakes: existing?.totalWakes ?? 0,
+      awakeDates: Array.isArray(existing?.awakeDates) ? existing.awakeDates : [],
+      lastAwakeDate: existing?.lastAwakeDate ?? null,
+      lovedOne: existing?.lovedOne || {
+        name: 'Duo Test Owner',
+        relationship: 'Partner',
+        message: 'Good morning!',
+        notifyOnWake: true,
+        shareLocation: false
+      },
+      createdAt: existing?.createdAt || nowIso
+    })
+  );
 });
 
-console.log('Seeded staging Duo test accounts:', ownerEmail, 'and', partnerEmail);
+// Read both accounts back directly from persistent storage and verify password hashes match login rules
+let storedUsers = [];
+if (db.pool) {
+  const result = await db.pool.query("SELECT payload->'users' AS users FROM auraalarm_state WHERE id = 1");
+  storedUsers = Array.isArray(result.rows?.[0]?.users) ? result.rows[0].users : [];
+} else {
+  const reloaded = db.load();
+  storedUsers = Array.isArray(reloaded?.users) ? reloaded.users : [];
+}
+
+const findStored = (email) =>
+  storedUsers.find(u => String(u.email || '').trim().toLowerCase() === email);
+
+const ownerRow = findStored(ownerEmail);
+const partnerRow = findStored(partnerEmail);
+
+if (!ownerRow || !partnerRow) {
+  console.error('Read-back verification failed: one or both test accounts were not found in the database.');
+  await db.close();
+  process.exit(1);
+}
+
+const ownerMatches = await bcrypt.compare(ownerPassword, ownerRow.passwordHash);
+const partnerMatches = await bcrypt.compare(partnerPassword, partnerRow.passwordHash);
+
+if (!ownerMatches || !partnerMatches) {
+  console.error('Read-back verification failed: stored password hash does not match the provided test password.');
+  await db.close();
+  process.exit(1);
+}
+
+console.log('Confirmed in database (password check PASSED):');
+console.log(` - ${ownerRow.email} (username: ${ownerRow.username}, id: ${ownerRow.id}, proPlan: ${ownerRow.proPlan}, status: ${ownerRow.subscriptionStatus})`);
+console.log(` - ${partnerRow.email} (username: ${partnerRow.username}, id: ${partnerRow.id}, proPlan: ${partnerRow.proPlan}, status: ${partnerRow.subscriptionStatus})`);
+console.log('Note: If the staging Render web service was already running, restart/redeploy it so it reloads users from PostgreSQL into memory.');
+
 await db.close();
