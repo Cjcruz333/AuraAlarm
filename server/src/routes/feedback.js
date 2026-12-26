@@ -1,7 +1,7 @@
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db.js';
-import { optionalAuthMiddleware } from '../middleware/auth.js';
+import { adminMiddleware, optionalAuthMiddleware } from '../middleware/auth.js';
 
 const router = express.Router();
 const OWNER_EMAIL = 'okeke12347@gmail.com';
@@ -53,8 +53,8 @@ router.post('/', optionalAuthMiddleware, async (req, res) => {
   }
 });
 
-// GET /feedback/list (admin / debug view)
-router.get('/list', (req, res) => {
+// GET /feedback/list (admin only)
+router.get('/list', adminMiddleware, (req, res) => {
   try {
     const list = db.data.feedbackMessages || [];
     res.json({ feedback: list, total: list.length });

@@ -66,10 +66,13 @@ router.post('/ping', authMiddleware, async (req, res) => {
   }
 });
 
-// GET /loved-ones/status/:userId - Public companion view for the partner
-router.get('/status/:userId', (req, res) => {
+// GET /loved-ones/status/:userId - Authenticated owner-only companion status
+router.get('/status/:userId', authMiddleware, (req, res) => {
   try {
     const { userId } = req.params;
+    if (req.user.id !== userId) {
+      return res.status(403).json({ error: 'Not authorized to view this status' });
+    }
     const user = db.findOne('users', u => u.id === userId);
     if (!user) {
       return res.status(404).json({ error: 'Companion profile not found' });
@@ -83,14 +86,14 @@ router.get('/status/:userId', (req, res) => {
     res.json({
       userName: user.name || user.username,
       partnerName: user.lovedOne?.name || 'Partner',
-      lastAwakeDate: user.lastAwakeDate || 'Today',
-      currentStreak: user.streak || 1,
+      lastAwakeDate: user.lastAwakeDate || null,
+      currentStreak: Number.isFinite(Number(user.streak)) ? Number(user.streak) : 0,
       latestPing: latestPing || null,
-      upcomingAlarm: alarms[0]?.time || '06:30',
+      upcomingAlarm: alarms[0]?.time || null,
       status: 'ALL_GOOD'
     });
   } catch (err) {
-    console.error('Public companion status error:', err);
+    console.error('Companion status error:', err);
     res.status(500).json({ error: 'Could not load companion status' });
   }
 });
