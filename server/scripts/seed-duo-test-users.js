@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
-import { db } from '../db.js';
+import { db } from '../src/db.js';
 
 if (process.env.ALLOW_TEST_SEED !== 'true') {
   console.error('Refusing to run: set ALLOW_TEST_SEED=true only on your STAGING database.');
