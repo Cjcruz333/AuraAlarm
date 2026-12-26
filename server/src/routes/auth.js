@@ -572,7 +572,7 @@ router.post('/forgot-password', passwordResetRequestLimiter, async (req, res) =>
       passwordResetExpiresAt: reset.expiresAt
     });
 
-    const resetUrl = new URL('/', process.env.PUBLIC_APP_URL || 'https://auraalarm.onrender.com');
+    const resetUrl = new URL('/', process.env.PUBLIC_APP_URL || 'https://auraalarm.com');
     resetUrl.hash = `reset-password?token=${reset.token}`;
     const from = process.env.SMTP_FROM || process.env.SMTP_USER;
 

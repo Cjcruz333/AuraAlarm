@@ -134,14 +134,38 @@ export const SUBSCRIPTION_PLANS = [
 // Detect visitor country strictly on the server from Cloudflare/proxy header.
 // Fails safe to 'NG' when the header is missing or unknown (XX / T1) so Nigerian users
 // are never accidentally overcharged or blocked from Fidelity Bank transfer.
+function isValidCountryCode(code) {
+  return /^[A-Z]{2}$/.test(code) && code !== 'XX' && code !== 'T1';
+}
+
+function getTrustedProxyCountry(req) {
+  const configuredSecret = String(process.env.PROXY_COUNTRY_SECRET || '').trim();
+  const providedSecret = String(req?.headers?.['x-proxy-secret'] || '').trim();
+  if (!configuredSecret || !providedSecret) return '';
+
+  const a = Buffer.from(configuredSecret, 'utf8');
+  const b = Buffer.from(providedSecret, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return '';
+  }
+
+  const proxyCountry = String(req?.headers?.['x-proxy-country'] || '').trim().toUpperCase();
+  return isValidCountryCode(proxyCountry) ? proxyCountry : '';
+}
+
 export function hasCfCountryHeader(req) {
+  if (getTrustedProxyCountry(req)) return true;
   const raw = String(req?.headers?.['cf-ipcountry'] || '').trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(raw) && raw !== 'XX' && raw !== 'T1';
+  return isValidCountryCode(raw);
 }
 
 export function detectRequestCountry(req) {
+  const trustedProxyCountry = getTrustedProxyCountry(req);
+  if (trustedProxyCountry) {
+    return trustedProxyCountry;
+  }
   const raw = String(req?.headers?.['cf-ipcountry'] || '').trim().toUpperCase();
-  if (/^[A-Z]{2}$/.test(raw) && raw !== 'XX' && raw !== 'T1') {
+  if (isValidCountryCode(raw)) {
     return raw;
   }
   return 'NG';
@@ -175,7 +199,9 @@ export const BANK_DETAILS = {
 router.get('/plans', (req, res) => {
   const currency = req.query.currency || 'USD';
   const country = detectRequestCountry(req);
-  const countrySource = hasCfCountryHeader(req) ? 'cf-ipcountry' : 'default';
+  const countrySource = getTrustedProxyCountry(req)
+    ? 'cf-proxy'
+    : (hasCfCountryHeader(req) ? 'cf-ipcountry' : 'default');
   const isNigeria = isNigeriaRegion(country);
   const pricingRegion = isNigeria ? 'NG' : 'INTL';
 
