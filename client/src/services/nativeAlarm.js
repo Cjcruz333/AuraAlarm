@@ -104,6 +104,26 @@ class NativeAlarmService {
     }
   }
 
+  async setActiveUser(userId = '') {
+    if (!this.isAndroidNative()) return;
+    try {
+      await NativeAlarmPlugin.setActiveUser({ userId: String(userId || '') });
+    } catch (e) {
+      console.warn('NativeAlarm.setActiveUser error:', e);
+    }
+  }
+
+  async consumePendingDismissals(userId = '') {
+    if (!this.isAndroidNative() || !userId) return [];
+    try {
+      const res = await NativeAlarmPlugin.consumePendingDismissals({ userId: String(userId) });
+      return Array.isArray(res?.dismissals) ? res.dismissals : [];
+    } catch (e) {
+      console.warn('NativeAlarm.consumePendingDismissals error:', e);
+      return [];
+    }
+  }
+
   /**
    * Sync list of all alarms to native AlarmManager
    */

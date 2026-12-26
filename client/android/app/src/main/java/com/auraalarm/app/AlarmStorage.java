@@ -11,6 +11,8 @@ import java.util.List;
 public class AlarmStorage {
     private static final String PREF_NAME = "aura_native_alarms_pref";
     private static final String KEY_ALARMS = "active_alarms_json";
+    private static final String KEY_PENDING_DISMISSALS = "pending_dismissals_json";
+    private static final String KEY_ACTIVE_USER_ID = "active_user_id";
 
     public static class StoredAlarm {
         public String id;
@@ -103,7 +105,69 @@ public class AlarmStorage {
 
     public static synchronized void clearAll(Context context) {
         SharedPreferences sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-        sp.edit().clear().apply();
+        sp.edit().remove(KEY_ALARMS).apply();
+    }
+
+    public static synchronized void setActiveUserId(Context context, String userId) {
+        SharedPreferences sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        sp.edit().putString(KEY_ACTIVE_USER_ID, userId != null ? userId.trim() : "").apply();
+    }
+
+    public static synchronized String getActiveUserId(Context context) {
+        SharedPreferences sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        return sp.getString(KEY_ACTIVE_USER_ID, "");
+    }
+
+    public static synchronized void recordPendingDismissal(Context context, String alarmId, long dismissedAtMs, int tzOffsetMinutes) {
+        if (alarmId == null || alarmId.trim().isEmpty()) return;
+        if (alarmId.startsWith("snooze_") || alarmId.startsWith("guest-") || alarmId.startsWith("test")) return;
+        String userId = getActiveUserId(context);
+        if (userId == null || userId.isEmpty()) return;
+
+        SharedPreferences sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        String raw = sp.getString(KEY_PENDING_DISMISSALS, "[]");
+        try {
+            JSONArray arr = new JSONArray(raw);
+            JSONObject entry = new JSONObject();
+            entry.put("alarmId", alarmId);
+            entry.put("userId", userId);
+            entry.put("dismissedAtMs", dismissedAtMs);
+            entry.put("tzOffsetMinutes", tzOffsetMinutes);
+            arr.put(entry);
+
+            // Keep at most the latest 50 entries
+            JSONArray trimmed = new JSONArray();
+            int start = Math.max(0, arr.length() - 50);
+            for (int i = start; i < arr.length(); i++) {
+                trimmed.put(arr.get(i));
+            }
+            sp.edit().putString(KEY_PENDING_DISMISSALS, trimmed.toString()).apply();
+        } catch (JSONException ignored) {}
+    }
+
+    public static synchronized JSONArray consumePendingDismissals(Context context, String expectedUserId) {
+        JSONArray matched = new JSONArray();
+        if (expectedUserId == null || expectedUserId.trim().isEmpty()) {
+            return matched;
+        }
+        String targetUserId = expectedUserId.trim();
+        SharedPreferences sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        String raw = sp.getString(KEY_PENDING_DISMISSALS, "[]");
+        try {
+            JSONArray arr = new JSONArray(raw);
+            JSONArray remaining = new JSONArray();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject item = arr.optJSONObject(i);
+                if (item == null) continue;
+                if (targetUserId.equals(item.optString("userId", ""))) {
+                    matched.put(item);
+                } else {
+                    remaining.put(item);
+                }
+            }
+            sp.edit().putString(KEY_PENDING_DISMISSALS, remaining.toString()).apply();
+        } catch (JSONException ignored) {}
+        return matched;
     }
 
     public static synchronized List<StoredAlarm> getAlarms(Context context) {

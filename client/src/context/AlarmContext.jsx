@@ -3,6 +3,7 @@ import { api } from '../services/api.js';
 import { audioEngine } from '../services/audioService.js';
 import { speechService } from '../services/speechService.js';
 import { notificationService } from '../services/notificationService.js';
+import { nativeAlarmService } from '../services/nativeAlarm.js';
 import { alarmLogService } from '../services/alarmLogService.js';
 import confetti from 'canvas-confetti';
 import { useAuth } from './AuthContext.jsx';
@@ -46,28 +47,59 @@ export const AlarmProvider = ({ children }) => {
   const { user, setUser } = useAuth();
   const PENDING_DISMISS_KEY = 'aura_pending_alarm_dismissals';
 
-  const queuePendingDismissal = (alarmId) => {
+  const queuePendingDismissal = (alarmId, userId, dismissedAt, tzOffsetMinutes) => {
+    if (!userId || !alarmId) return;
     try {
       const existing = JSON.parse(localStorage.getItem(PENDING_DISMISS_KEY) || '[]');
-      existing.push({ alarmId, queuedAt: new Date().toISOString() });
-      localStorage.setItem(PENDING_DISMISS_KEY, JSON.stringify(existing.slice(-20)));
+      existing.push({
+        alarmId,
+        userId,
+        dismissedAt: dismissedAt || new Date().toISOString(),
+        tzOffsetMinutes: Number.isFinite(tzOffsetMinutes) ? tzOffsetMinutes : -new Date().getTimezoneOffset()
+      });
+      localStorage.setItem(PENDING_DISMISS_KEY, JSON.stringify(existing.slice(-30)));
     } catch {}
   };
 
   const flushPendingDismissals = async () => {
-    if (!user) return;
+    if (!user?.id) return;
     let queue = [];
     try {
       queue = JSON.parse(localStorage.getItem(PENDING_DISMISS_KEY) || '[]');
+      if (!Array.isArray(queue)) queue = [];
     } catch {
-      return;
+      queue = [];
     }
-    if (!Array.isArray(queue) || queue.length === 0) return;
+
+    // Drain any native Android lock-screen/notification dismissals belonging strictly to user.id
+    try {
+      const nativeList = await nativeAlarmService.consumePendingDismissals(user.id);
+      for (const n of nativeList) {
+        if (n?.alarmId && n?.userId === user.id) {
+          queue.push({
+            alarmId: n.alarmId,
+            userId: user.id,
+            dismissedAt: n.dismissedAtMs ? new Date(n.dismissedAtMs).toISOString() : new Date().toISOString(),
+            tzOffsetMinutes: Number.isFinite(Number(n.tzOffsetMinutes)) ? Number(n.tzOffsetMinutes) : -new Date().getTimezoneOffset()
+          });
+        }
+      }
+    } catch {}
+
+    if (queue.length === 0) return;
 
     const remaining = [];
     for (const item of queue) {
+      // Never sync another account's saved dismissal to the current account
+      if (item?.userId !== user.id) {
+        if (item?.userId) remaining.push(item);
+        continue;
+      }
       try {
-        const dismissRes = await api.dismissAlarm(item.alarmId, {});
+        const dismissRes = await api.dismissAlarm(item.alarmId, {
+          dismissedAt: item.dismissedAt,
+          tzOffsetMinutes: item.tzOffsetMinutes
+        });
         if (typeof dismissRes?.streak === 'number') {
           setUser?.(prev => prev ? {
             ...prev,
@@ -523,8 +555,10 @@ export const AlarmProvider = ({ children }) => {
     const isTestPreview = Boolean(current?.isTestPreview);
     const isGuestAlarm = !user || String(current?.id || '').startsWith('guest-');
     if (current?.id && !isGuestAlarm && !isTestPreview) {
+      const dismissedAt = new Date().toISOString();
+      const tzOffsetMinutes = -new Date().getTimezoneOffset();
       try {
-        const dismissRes = await api.dismissAlarm(current.id, {});
+        const dismissRes = await api.dismissAlarm(current.id, { dismissedAt, tzOffsetMinutes });
         if (typeof dismissRes?.streak === 'number') {
           setUser?.(prev => prev ? {
             ...prev,
@@ -536,7 +570,7 @@ export const AlarmProvider = ({ children }) => {
         }
       } catch (err) {
         console.warn('Could not record alarm dismissal to server; queued for retry:', err);
-        queuePendingDismissal(current.id);
+        queuePendingDismissal(current.id, user.id, dismissedAt, tzOffsetMinutes);
       }
     }
 

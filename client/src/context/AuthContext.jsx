@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api } from '../services/api.js';
 import { biometricService } from '../services/biometricService.js';
 import { alarmLogService } from '../services/alarmLogService.js';
+import { nativeAlarmService } from '../services/nativeAlarm.js';
 
 const AuthContext = createContext(null);
 
@@ -75,9 +76,14 @@ export const AuthProvider = ({ children }) => {
     return res;
   };
 
+  useEffect(() => {
+    nativeAlarmService.setActiveUser(user?.id || '');
+  }, [user?.id]);
+
   const logout = () => {
     api.setToken(null);
     alarmLogService.clearLogs();
+    nativeAlarmService.setActiveUser('');
     setUser(null);
   };
 

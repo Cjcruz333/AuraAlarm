@@ -346,9 +346,9 @@ router.delete('/:id', authMiddleware, async (req, res) => {
 // POST /alarms/:id/dismiss - Record awake event, update streak, notify loved one (Pro/trial only)
 router.post('/:id/dismiss', authMiddleware, async (req, res) => {
   try {
-    const { coordinates, locationName, isTest } = req.body || {};
-    if (isTest) {
-      return res.json({ message: 'Test alarm dismissed.', isTest: true });
+    const { isTest, isSnooze, dismissedAt, tzOffsetMinutes } = req.body || {};
+    if (isTest || isSnooze) {
+      return res.json({ message: 'Test or snooze dismissed without counting.', ignored: true });
     }
 
     const { user, isPremium } = getUserPlanContext(req.user.id);
@@ -356,18 +356,34 @@ router.post('/:id/dismiss', authMiddleware, async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const nowMs = Date.now();
+    const parsedDismissMs = dismissedAt ? Date.parse(dismissedAt) : NaN;
+    const eventMs = Number.isFinite(parsedDismissMs) && parsedDismissMs <= nowMs + 5 * 60 * 1000 && parsedDismissMs >= nowMs - 30 * 86400000
+      ? parsedDismissMs
+      : nowMs;
+    const rawOffset = Number(tzOffsetMinutes);
+    const offsetMinutes = Number.isFinite(rawOffset) && rawOffset >= -720 && rawOffset <= 840 ? Math.trunc(rawOffset) : 0;
+    const eventDay = new Date(eventMs + offsetMinutes * 60000).toISOString().split('T')[0];
+
     const currentStreak = Number.isFinite(Number(user.streak)) ? Number(user.streak) : 0;
-    const alreadyCountedToday = user.lastAwakeDate === today;
+    const existingAwakeDates = Array.isArray(user.awakeDates) ? user.awakeDates : [];
+    const alreadyCountedToday = existingAwakeDates.includes(eventDay) || user.lastAwakeDate === eventDay;
     const newStreak = alreadyCountedToday ? currentStreak : currentStreak + 1;
     const bestStreak = Math.max(newStreak, Number(user.bestStreak) || 0);
     const totalWakes = (Number(user.totalWakes) || 0) + 1;
+    const nextAwakeDates = alreadyCountedToday
+      ? existingAwakeDates
+      : [...new Set([...existingAwakeDates, eventDay])].sort().slice(-365);
+    const nextLastAwakeDate = (!user.lastAwakeDate || eventDay > user.lastAwakeDate)
+      ? eventDay
+      : user.lastAwakeDate;
 
     await db.update('users', u => u.id === req.user.id, {
       streak: newStreak,
       bestStreak,
       totalWakes,
-      lastAwakeDate: today
+      awakeDates: nextAwakeDates,
+      lastAwakeDate: nextLastAwakeDate
     });
 
     if (!isPremium) {
@@ -377,7 +393,8 @@ router.post('/:id/dismiss', authMiddleware, async (req, res) => {
         streak: newStreak,
         bestStreak,
         totalWakes,
-        lastAwakeDate: today,
+        lastAwakeDate: nextLastAwakeDate,
+        countedDate: eventDay,
         alreadyCountedToday
       });
     }
@@ -391,7 +408,7 @@ router.post('/:id/dismiss', authMiddleware, async (req, res) => {
         userId: user.id,
         userName: user.name || user.username,
         lovedOneName: user.lovedOne?.name || 'Partner',
-        timestamp: new Date().toISOString(),
+        timestamp: new Date(eventMs).toISOString(),
         status: 'WOKE_UP_ON_TIME',
         message: `${user.name || user.username} woke up and dismissed their alarm.`,
         location: 'In-app wake-up',
@@ -404,7 +421,8 @@ router.post('/:id/dismiss', authMiddleware, async (req, res) => {
       streak: newStreak,
       bestStreak,
       totalWakes,
-      lastAwakeDate: today,
+      lastAwakeDate: nextLastAwakeDate,
+      countedDate: eventDay,
       alreadyCountedToday
     });
   } catch (err) {
