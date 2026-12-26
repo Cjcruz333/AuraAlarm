@@ -6,6 +6,7 @@
       "firebase.json",
       "**/.*",
       "**/node_modules/**",
+      "**/*.apk",
       "**/*.exe",
       "**/*.dll",
       "**/*.so"
@@ -17,8 +18,13 @@
         "type": 307
       },
       {
+        "source": "/auraalarm.apk",
+        "destination": "https://auraalarm.onrender.com/auraalarm.apk",
+        "type": 302
+      },
+      {
         "source": "/download/app",
-        "destination": "/auraalarm.apk",
+        "destination": "https://auraalarm.onrender.com/auraalarm.apk",
         "type": 302
       }
     ],
