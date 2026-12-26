@@ -181,7 +181,7 @@ router.post('/', authMiddleware, async (req, res) => {
     if (!isPremium) {
       if (hasPremiumAlarmFields(req.body)) {
         return res.status(403).json({
-          error: 'Upgrade to Aura Pro to use premium alarm sounds, loved-one greetings, or encrypted notes.',
+          error: 'Upgrade to Aura Pro to use premium alarm sounds, loved-one greetings, or personal notes.',
           code: 'SUBSCRIPTION_REQUIRED'
         });
       }
@@ -240,7 +240,7 @@ router.put('/:id', authMiddleware, async (req, res) => {
     if (!isPremium) {
       if (hasPremiumAlarmFields(req.body, existing)) {
         return res.status(403).json({
-          error: 'Upgrade to Aura Pro to use premium alarm sounds, loved-one greetings, or encrypted notes.',
+          error: 'Upgrade to Aura Pro to use premium alarm sounds, loved-one greetings, or personal notes.',
           code: 'SUBSCRIPTION_REQUIRED'
         });
       }
@@ -396,18 +396,11 @@ router.post('/:id/dismiss', authMiddleware, async (req, res) => {
   }
 });
 
-// POST /alarms/upload-sound - Upload custom audio for alarm tone
-router.post('/upload-sound', subscriberMiddleware, uploadAudio.single('sound'), (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'No audio file uploaded' });
-    }
-    const soundUrl = `/uploads/${req.file.filename}`;
-    res.json({ soundUrl, soundName: req.file.originalname });
-  } catch (err) {
-    console.error('Upload sound error:', err);
-    res.status(500).json({ error: 'Audio upload failed' });
-  }
+// POST /alarms/upload-sound - Temporarily disabled until persistent audio storage is ready
+router.post('/upload-sound', subscriberMiddleware, (req, res) => {
+  return res.status(503).json({
+    error: 'Custom audio uploads are temporarily unavailable while we upgrade file storage. Built-in alarm sounds work normally.'
+  });
 });
 
 export default router;

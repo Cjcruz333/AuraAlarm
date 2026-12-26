@@ -995,7 +995,7 @@ export default function App() {
                         <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-2.5">
                           <ShieldCheck className="w-5 h-5 text-emerald-400" />
                         </div>
-                        <h3 className="text-sm font-bold text-white mb-1">Encrypted &amp; Reliable</h3>
+                        <h3 className="text-sm font-bold text-white mb-1">Private &amp; Reliable</h3>
                         <p className="text-sm text-slate-300 leading-relaxed">
                           Runs smoothly in your browser with screen wake-lock, loud chimes, and zero clutter.
                         </p>
@@ -1130,7 +1130,7 @@ export default function App() {
                     Minimalist Smart Alarms
                   </h1>
                   <p className="text-sm leading-relaxed text-slate-300">
-                    Wake up greeting your special someone, accompanied by adaptive time greetings (&ldquo;Good night&rdquo;, &ldquo;Good morning&rdquo;, &ldquo;Good afternoon&rdquo;, or &ldquo;Good evening&rdquo; — currently &ldquo;{t(getLocalGreeting(currentTime))}&rdquo;), custom personal media chimes, and instant loved-one peace-of-mind alerts.
+                    Wake up greeting your special someone, accompanied by adaptive time greetings (&ldquo;Good night&rdquo;, &ldquo;Good morning&rdquo;, &ldquo;Good afternoon&rdquo;, or &ldquo;Good evening&rdquo; — currently &ldquo;{t(getLocalGreeting(currentTime))}&rdquo;) and built-in chimes.
                   </p>
                 </div>
 
@@ -1174,7 +1174,7 @@ export default function App() {
                       </span>
                     </div>
                     <p className="text-sm text-slate-300 mt-0.5">
-                      All VIP sleep frequencies, couple safe pings, and unlimited geofence alerts are unlocked.
+                      All VIP sleep frequencies, loved-one greetings, and saved location reminders are unlocked.
                     </p>
                   </div>
                 </div>

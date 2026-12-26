@@ -139,7 +139,7 @@ export const Navbar = ({
 
   const moreItems = [
     { id: 'fitness', label: t('Fitness & Fuel'), desc: 'Guided workouts & nutrition tracking', icon: Activity, color: 'text-amber-400 bg-amber-500/15' },
-    { id: 'location', label: t('Location Alerts'), desc: 'Arrival & departure geofence pings', icon: MapPin, color: 'text-emerald-400 bg-emerald-500/15' },
+    { id: 'location', label: t('Location Alerts'), desc: 'Saved places & manual proximity check', icon: MapPin, color: 'text-emerald-400 bg-emerald-500/15' },
     { id: 'stats', label: t('Dashboard'), desc: 'Wake streaks & circadian trends', icon: BarChart3, color: 'text-indigo-400 bg-indigo-500/15' },
     { id: 'referrals', label: t('Refer & Earn'), desc: 'Invite friends & unlock rewards', icon: Gift, color: 'text-violet-400 bg-violet-500/15' },
     { id: 'stopwatch', label: t('Stopwatch'), desc: 'Precision timer & lap splits', icon: Timer, color: 'text-cyan-400 bg-cyan-500/15' },

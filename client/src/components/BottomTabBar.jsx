@@ -25,7 +25,7 @@ const PRIMARY_TABS = [
 
 const MORE_SECTIONS = [
   { id: 'fitness', labelKey: 'Fitness & Fuel', desc: 'Guided workouts & nutrition tracking', icon: Activity, color: 'text-amber-400 bg-amber-500/15' },
-  { id: 'location', labelKey: 'Location Alerts', desc: 'Arrival & departure geofence pings', icon: MapPin, color: 'text-emerald-400 bg-emerald-500/15' },
+  { id: 'location', labelKey: 'Location Alerts', desc: 'Saved places & manual proximity check', icon: MapPin, color: 'text-emerald-400 bg-emerald-500/15' },
   { id: 'stats', labelKey: 'Dashboard', desc: 'Wake streaks & circadian trends', icon: BarChart3, color: 'text-indigo-400 bg-indigo-500/15' },
   { id: 'referrals', labelKey: 'Refer & Earn', desc: 'Invite friends & unlock rewards', icon: Gift, color: 'text-violet-400 bg-violet-500/15' },
   { id: 'stopwatch', labelKey: 'Stopwatch', desc: 'Precision timer & lap splits', icon: Timer, color: 'text-cyan-400 bg-cyan-500/15' },

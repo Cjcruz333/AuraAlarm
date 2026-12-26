@@ -68,7 +68,7 @@ Nigeria`;
         <p style="margin: 0;"><strong>Active Until:</strong> ${formattedExpiry}</p>
       </div>
 
-      <p>All premium sleep sounds, unlimited arrival geofences, and couple features are now unlocked on your account.</p>
+      <p>All premium sleep sounds and Pro features are now unlocked on your account.</p>
       <p style="margin-top: 24px; font-size: 13px; color: #64748b;">
         Need help or have questions? Email us at <a href="mailto:okeke12347@gmail.com" style="color: #4f46e5;">okeke12347@gmail.com</a>.
       </p>

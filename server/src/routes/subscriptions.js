@@ -87,10 +87,9 @@ export const SUBSCRIPTION_PLANS = [
     features: [
       'Unlimited Loved-One Custom Alarm Screens',
       'Exclusive VIP 528Hz Solfeggio & Astral Sleep Sounds',
-      'Unlimited Destination Geofence Arrival Reminders',
-      'Personal Media Library Sync & Custom Sounds',
-      'Circadian Mobility & HIIT Video Guides',
-      'End-to-End Encrypted Vault Notes (AES-256-GCM)'
+      'Saved Location Reminders (Manual Proximity Check)',
+      'Circadian Mobility & HIIT Text Routines',
+      'Personal Alarm Notes'
     ]
   },
   {
@@ -127,8 +126,7 @@ export const SUBSCRIPTION_PLANS = [
       'All Future Soundscapes, Updates & Features Included',
       'Exclusive Golden Founder Badge on Dashboard',
       'Direct Support with Creator (okeke12347@gmail.com)',
-      'Early Beta Access to New AI Voice Drops',
-      '7-Day No-Questions-Asked Money-Back Guarantee'
+      '7-Day Refund Review (see Terms)'
     ]
   }
 ];

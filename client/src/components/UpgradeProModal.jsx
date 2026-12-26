@@ -295,9 +295,9 @@ export const UpgradeProModal = ({ isOpen, onClose, onOpenAdmin, onRequestAuth })
       features: [
         'Unlimited Loved-One Custom Alarm Screens',
         'VIP 528Hz Solfeggio & Astral Sleep Soundscapes',
-        'Unlimited Destination Geofence Reminders',
-        'Circadian HIIT & Mobility Guided Routines',
-        'AES-256-GCM Encrypted Notes Vault'
+        'Saved Location Reminders (Manual Check)',
+        'Circadian HIIT & Mobility Text Routines',
+        'Personal Alarm Notes'
       ]
     },
     {

@@ -275,30 +275,9 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave, isPremium
     }
   };
 
-  const handleAudioUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!user) {
-      setCustomSoundUrl(URL.createObjectURL(file));
-      setSoundName(file.name);
-      setSoundId('custom_uploaded');
-      return;
-    }
-    setUploadingAudio(true);
-    try {
-      const res = await api.uploadAlarmSound(file);
-      setCustomSoundUrl(res.soundUrl);
-      setSoundName(res.soundName || file.name);
-      setSoundId('custom_uploaded');
-    } catch (err) {
-      console.error('Audio upload error:', err);
-      // Fallback local object URL
-      setCustomSoundUrl(URL.createObjectURL(file));
-      setSoundName(file.name);
-      setSoundId('custom_uploaded');
-    } finally {
-      setUploadingAudio(false);
-    }
+  const handleAudioUpload = async () => {
+    // Custom audio uploads are temporarily paused until persistent audio storage is ready.
+    return;
   };
 
   const handleSubmit = async (e) => {
@@ -712,32 +691,21 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave, isPremium
               </div>
             </div>
 
-            {/* Sound Notification & Media Library Sync */}
+            {/* Sound Notification */}
             <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800">
               <div className="flex items-center justify-between mb-3">
                 <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                   <Volume2 className="w-4 h-4 text-indigo-400" />
-                  <span>Alarm Sound & Personal Media</span>
+                  <span>Alarm Sound</span>
                 </label>
-                {isPremium ? (
-                  <label className="cursor-pointer text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{uploadingAudio ? 'Uploading...' : 'Sync Audio File'}</span>
-                    <input
-                      type="file"
-                      accept="audio/*"
-                      onChange={handleAudioUpload}
-                      className="hidden"
-                    />
-                  </label>
-                ) : (
+                {!isPremium && (
                   <button
                     type="button"
                     onClick={() => { onClose(); onOpenUpgrade?.(); }}
                     className="text-xs text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1"
                   >
                     <Lock className="w-3.5 h-3.5" />
-                    <span>Custom Audio (PRO)</span>
+                    <span>Pro Sounds (PRO)</span>
                   </button>
                 )}
               </div>
@@ -766,13 +734,13 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave, isPremium
                   </option>
                 ))}
                 {isPremium && customSoundUrl && (
-                  <option value="custom_uploaded">🎵 Custom Synced: {soundName}</option>
+                  <option value="custom_uploaded">🎵 Custom Audio: {soundName}</option>
                 )}
               </select>
               {isPremium && customSoundUrl && (
-                <p className="mt-2 text-xs text-emerald-400 flex items-center gap-1">
-                  <Check className="w-3.5 h-3.5" />
-                  Personal media track synced: {soundName}
+                <p className="mt-2 text-xs text-slate-400 flex items-center gap-1">
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  Custom audio ({soundName}) — falls back to default chime if the file is unavailable. New custom uploads are paused.
                 </p>
               )}
             </div>
@@ -782,10 +750,10 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave, isPremium
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-white flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    <span>Loved-One Greetings, Photos &amp; Encrypted Notes</span>
+                    <span>Loved-One Greetings, Photos &amp; Personal Notes</span>
                   </p>
                   <p className="text-[11px] text-slate-300 mt-1">
-                    Upgrade to Aura Pro to unlock custom alarm photos, spoken morning greetings, extra chime tones, and AES-256 vault notes.
+                    Upgrade to Aura Pro to unlock custom alarm photos, spoken morning greetings, extra chime tones, and personal alarm notes.
                   </p>
                 </div>
                 <button
@@ -892,14 +860,14 @@ export const AlarmEditModal = ({ isOpen, onClose, alarmToEdit, onSave, isPremium
               </label>
             </div>
 
-            {/* End-to-End Encrypted Personal Note */}
+            {/* Personal Note */}
             <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Encrypted Vault Note (AES-256-GCM)</span>
+                  <span>Personal Alarm Note</span>
                 </span>
-                <span className="text-[10px] text-emerald-400 font-mono">Encrypted Note</span>
+                <span className="text-[10px] text-emerald-400 font-mono">Private Note</span>
               </div>
               <textarea
                 rows="2"

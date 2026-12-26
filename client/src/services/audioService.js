@@ -428,21 +428,39 @@ class AudioEngine {
     let html5Success = false;
 
     // 3. Play HTML5 audio chime using the single persistent player instance
-    const chimeUrl = customUrl || '/alarm_chime.wav';
-    try {
-      const player = this.ensureAlarmChimePlayer(chimeUrl);
+    const DEFAULT_CHIME_URL = '/alarm_chime.wav';
+    const chimeUrl = customUrl || DEFAULT_CHIME_URL;
+    const playHtml5Chime = async (url, allowFallback) => {
+      const player = this.ensureAlarmChimePlayer(url);
       player.muted = false;
       player.volume = 1.0;
       player.loop = true;
       player.currentTime = 0;
+
+      // Fallback if custom audio fails asynchronously via <audio> error event (e.g. 404 after server restart)
+      if (allowFallback && url !== DEFAULT_CHIME_URL) {
+        player.onerror = () => {
+          player.onerror = null;
+          if (this.isAlarmRinging) {
+            console.warn('[AudioEngine] Custom audio error event; falling back to default chime:', url);
+            playHtml5Chime(DEFAULT_CHIME_URL, false).catch(() => {});
+          }
+        };
+      } else {
+        player.onerror = null;
+      }
 
       const playPromise = player.play();
       if (playPromise !== undefined) {
         await playPromise.then(() => {
           html5Success = true;
           this.setAudioState('playing', 'HTML5 Audio chime playing loudly');
-          console.log('[AudioEngine] 🔊 HTML5 alarm chime audio successfully playing loudly from:', chimeUrl);
-        }).catch(err => {
+          console.log('[AudioEngine] 🔊 HTML5 alarm chime audio successfully playing loudly from:', url);
+        }).catch(async (err) => {
+          if (allowFallback && url !== DEFAULT_CHIME_URL && err?.name !== 'NotAllowedError') {
+            console.warn('[AudioEngine] Custom audio failed to play; falling back to default chime:', err?.name, err?.message);
+            return playHtml5Chime(DEFAULT_CHIME_URL, false);
+          }
           console.error('[AudioEngine] Direct HTML5 audio play rejected (e.g. iOS autoplay policy):', err.name, err.message);
           if (err.name === 'NotAllowedError') {
             this.setAudioState('blocked', 'Autoplay blocked by iOS Safari');
@@ -451,6 +469,10 @@ class AudioEngine {
           }
         });
       }
+    };
+
+    try {
+      await playHtml5Chime(chimeUrl, Boolean(customUrl));
     } catch (e) {
       console.error('[AudioEngine] Failed to play HTML5 Audio player:', e);
       this.setAudioState('error', e.message || 'HTML5 player failure');

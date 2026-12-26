@@ -152,18 +152,18 @@ export const LocationReminders = ({ onRequestAuth, hasPremiumAccess: hasPremiumP
         <div>
           <div className="flex items-center gap-2 mb-1.5">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
-              Arrival & Destination Alerts
+              Saved Place Notes
             </span>
             <span className="text-xs text-emerald-400 flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5" />
-              Arrival Geofence
+              Manual Check Only
             </span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
             Location-Based Reminders
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 max-w-xl mt-1">
-            Automatically trigger custom audio notifications and task alarms whenever you arrive at the gym, home, or office.
+            Save destination coordinates and manually check your proximity in the app (no background GPS tracking).
           </p>
         </div>
 
@@ -200,7 +200,7 @@ export const LocationReminders = ({ onRequestAuth, hasPremiumAccess: hasPremiumP
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <h3 className="text-base font-bold text-white flex items-center gap-2">
               <MapPin className="w-4 h-4 text-indigo-400" />
-              <span>Create Geofence Destination Reminder</span>
+              <span>Create Saved Location Reminder</span>
             </h3>
             <button
               type="button"
@@ -247,7 +247,7 @@ export const LocationReminders = ({ onRequestAuth, hasPremiumAccess: hasPremiumP
               <span>Location Permission Notice</span>
             </p>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              We request your location solely to calculate geofence coordinates for your arrival and departure alarm reminders. We never run background tracking or share your location data, and you can turn off location permission anytime in your browser or device settings.
+              We request your location solely when you tap to detect your coordinates or run a manual proximity check. We never run background tracking or share your location data, and you can turn off location permission anytime in your browser or device settings.
             </p>
           </div>
 
@@ -323,17 +323,17 @@ export const LocationReminders = ({ onRequestAuth, hasPremiumAccess: hasPremiumP
             </div>
           </div>
 
-          {/* E2EE Encrypted Note */}
+          {/* Destination Note */}
           <div>
             <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1">
               <Lock className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Encrypted Destination Note</span>
+              <span>Destination Note</span>
             </label>
             <input
               type="text"
               value={encryptedNote}
               onChange={(e) => setEncryptedNote(e.target.value)}
-              placeholder="Private note client-side encrypted before cloud sync"
+              placeholder="Optional personal note for this destination"
               className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500"
             />
           </div>
@@ -350,7 +350,7 @@ export const LocationReminders = ({ onRequestAuth, hasPremiumAccess: hasPremiumP
               type="submit"
               className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md"
             >
-              Save Geofence
+              Save Location Reminder
             </button>
           </div>
         </form>
@@ -400,11 +400,11 @@ export const LocationReminders = ({ onRequestAuth, hasPremiumAccess: hasPremiumP
 
             {/* Test Simulation trigger */}
             <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between">
-              <span className="text-[11px] text-slate-500">Autonomous Geofencing</span>
+              <span className="text-[11px] text-slate-500">Manual Check Only</span>
               <button
                 onClick={() => handleTestProximity(rem)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 text-xs font-semibold transition-colors"
-                title="Test Geofence Simulation"
+                title="Run Manual Proximity Check"
               >
                 <Navigation className="w-3.5 h-3.5" />
                 <span>Simulate Arrival</span>
