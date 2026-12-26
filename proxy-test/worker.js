@@ -9,7 +9,10 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400'
 };
 
-function isAllowedPath(pathname) {
+function isAllowedPath(pathname, method) {
+  if (pathname === '/auraalarm.apk') {
+    return method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
+  }
   return pathname.startsWith('/api/') || pathname === '/api' || pathname.startsWith('/uploads/');
 }
 
@@ -31,7 +34,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    if (!isAllowedPath(url.pathname)) {
+    if (!isAllowedPath(url.pathname, request.method)) {
       return jsonError(404, 'Not found');
     }
 
@@ -83,14 +86,20 @@ export default {
       responseHeaders.set('Access-Control-Expose-Headers', 'Authorization');
 
       // Never cache API responses or private receipts
+      const isApkDownload = url.pathname === '/auraalarm.apk';
       const isPublicPhoto =
         url.pathname.startsWith('/uploads/') &&
         !url.pathname.startsWith('/uploads/receipts/');
-      if (!isPublicPhoto) {
+
+      if (isApkDownload) {
+        responseHeaders.set('Content-Type', 'application/vnd.android.package-archive');
+        responseHeaders.set('Content-Disposition', 'attachment; filename="auraalarm.apk"');
+        responseHeaders.set('Cache-Control', 'no-cache');
+      } else if (!isPublicPhoto) {
         responseHeaders.set('Cache-Control', 'no-store, private');
       }
 
-      return new Response(upstreamRes.body, {
+      return new Response(request.method === 'HEAD' ? null : upstreamRes.body, {
         status: upstreamRes.status,
         statusText: upstreamRes.statusText,
         headers: responseHeaders

@@ -19,12 +19,12 @@
       },
       {
         "source": "/auraalarm.apk",
-        "destination": "https://auraalarm.onrender.com/auraalarm.apk",
+        "destination": "https://auraalarm-health-proxy-test.okeke12347.workers.dev/auraalarm.apk",
         "type": 302
       },
       {
         "source": "/download/app",
-        "destination": "https://auraalarm.onrender.com/auraalarm.apk",
+        "destination": "https://auraalarm-health-proxy-test.okeke12347.workers.dev/auraalarm.apk",
         "type": 302
       }
     ],

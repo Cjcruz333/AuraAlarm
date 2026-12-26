@@ -87,6 +87,10 @@ test('Cloudflare Worker forwards /api/* and /uploads/*, blocks others, enforces 
     res.setHeader('Content-Type', 'image/jpeg');
     res.send(Buffer.from('JPG_DATA'));
   });
+  app.get('/auraalarm.apk', (req, res) => {
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.send(Buffer.from('PK_FAKE_APK_BYTES'));
+  });
 
   const server = app.listen(0);
   const { port } = server.address();
@@ -169,6 +173,20 @@ test('Cloudflare Worker forwards /api/* and /uploads/*, blocks others, enforces 
     const usPlans = await usPlansRes.json();
     assert.equal(usPlans.pricingRegion, 'INTL');
     assert.equal(usPlans.plans.find(p => p.id === 'pro_monthly').checkoutPriceNGN, 8700);
+
+    // 7. GET and HEAD /auraalarm.apk stream with APK content type; POST rejected
+    const apkGetRes = await worker.fetch(new Request('https://worker.example/auraalarm.apk'), {});
+    assert.equal(apkGetRes.status, 200);
+    assert.equal(apkGetRes.headers.get('content-type'), 'application/vnd.android.package-archive');
+    assert.equal(apkGetRes.headers.get('content-disposition'), 'attachment; filename="auraalarm.apk"');
+    assert.equal(await apkGetRes.text(), 'PK_FAKE_APK_BYTES');
+
+    const apkHeadRes = await worker.fetch(new Request('https://worker.example/auraalarm.apk', { method: 'HEAD' }), {});
+    assert.equal(apkHeadRes.status, 200);
+    assert.equal(apkHeadRes.headers.get('content-type'), 'application/vnd.android.package-archive');
+
+    const apkPostRes = await worker.fetch(new Request('https://worker.example/auraalarm.apk', { method: 'POST' }), {});
+    assert.equal(apkPostRes.status, 404);
   } finally {
     globalThis.fetch = originalFetch;
     server.close();
