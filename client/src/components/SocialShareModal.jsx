@@ -19,11 +19,21 @@ import { useAuth } from '../context/AuthContext.jsx';
 import confetti from 'canvas-confetti';
 import { BottomSheet } from './BottomSheet.jsx';
 import { useAppMode } from '../utils/appMode.js';
+import { alarmLogService } from '../services/alarmLogService.js';
+import {
+  deriveStreakMetrics,
+  renderStreakCardCanvas,
+  canvasToPngBlob,
+  triggerPngDownload,
+  shareStreakCardImage
+} from '../utils/streakShare.js';
 
 export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
   const { user } = useAuth();
   const isAppMode = useAppMode();
   const [copied, setCopied] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState('');
+  const [sharingImg, setSharingImg] = useState(false);
   const [selectedSkin, setSelectedSkin] = useState('gold'); // 'gold' | 'astral' | 'diamond' | 'obsidian'
   const [customQuote, setCustomQuote] = useState(user?.lovedOne?.message || 'Rise and shine, champion! Today is yours.');
   const [isEditingQuote, setIsEditingQuote] = useState(false);
@@ -82,10 +92,58 @@ export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
     );
   }
 
-  const streakDays = user?.streak || 21;
-  const isVip = Boolean(user?.isPro);
+  const logs = alarmLogService.getLogs();
+  const { streakDays, consistencyScore, title, badgeText } = deriveStreakMetrics(user, logs);
 
-  const shareText = `👑 Just unlocked Day ${streakDays} on AuraAlarm VIP Pro! Waking up with synchronized circadian frequencies and loved one alerts. #AuraAlarm #AuraProVIP #MorningRoutine #MasterOfDawn`;
+  if (streakDays < 1) {
+    return (
+      <BottomSheet
+        isOpen={isOpen}
+        onClose={onClose}
+        isAppMode={isAppMode}
+        maxWidthClass="max-w-md"
+        hideHeader
+        noBodyPadding
+        panelClassName="glass-panel border-slate-700"
+      >
+        <div className="w-full p-6 sm:p-7 text-center">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mb-5">
+            <Flame className="w-7 h-7 text-amber-400" />
+          </div>
+          <h2 className="text-xl font-extrabold text-white mb-2">0-day streak</h2>
+          <p className="text-sm text-slate-300 mb-6">
+            Complete your first wake-up to start your streak
+          </p>
+          <button
+            onClick={onClose}
+            className="px-5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-bold hover:bg-slate-700"
+          >
+            Got it
+          </button>
+        </div>
+      </BottomSheet>
+    );
+  }
+
+  const isVip = Boolean(user?.isPro);
+  const fileName = `AuraAlarm-Streak-${streakDays}Days.png`;
+
+  const shareText = `Day ${streakDays} wake streak on AuraAlarm (${consistencyScore}% consistency • ${title}). https://auraalarm.com #AuraAlarm #MorningRoutine`;
+
+  const buildCardImage = async () => {
+    const canvas = renderStreakCardCanvas({
+      streakDays,
+      consistencyScore,
+      title,
+      customQuote,
+      selectedSkin,
+      badgeText,
+      isVip
+    });
+    const dataUrl = canvas.toDataURL('image/png');
+    const blob = await canvasToPngBlob(canvas);
+    return { dataUrl, blob };
+  };
 
   const handleCopy = () => {
     navigator.clipboard.writeText(shareText);
@@ -98,90 +156,72 @@ export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
     setTimeout(() => setCopied(false), 3000);
   };
 
-  const handleShareTwitter = () => {
-    const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
-    window.open(url, '_blank');
-  };
-
-  const handleShareWhatsApp = () => {
-    const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
-    window.open(url, '_blank');
-  };
-
-  // Generate crisp VIP Card image via native HTML5 Canvas
-  const handleDownloadCard = () => {
-    setDownloadingImg(true);
-
+  const handleShareImage = async () => {
+    setSharingImg(true);
+    setShareFeedback('');
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = 1200;
-      canvas.height = 630;
-      const ctx = canvas.getContext('2d');
-
-      // Background Gradient
-      let grad = ctx.createLinearGradient(0, 0, 1200, 630);
-      if (selectedSkin === 'gold') {
-        grad.addColorStop(0, '#1a1300');
-        grad.addColorStop(0.5, '#0a0d14');
-        grad.addColorStop(1, '#2a1a00');
-      } else if (selectedSkin === 'astral') {
-        grad.addColorStop(0, '#0f051d');
-        grad.addColorStop(0.5, '#0a0d14');
-        grad.addColorStop(1, '#1b0a2a');
-      } else if (selectedSkin === 'diamond') {
-        grad.addColorStop(0, '#001a24');
-        grad.addColorStop(0.5, '#0a0d14');
-        grad.addColorStop(1, '#002633');
-      } else {
-        grad.addColorStop(0, '#0a0d14');
-        grad.addColorStop(1, '#151922');
+      const { dataUrl, blob } = await buildCardImage();
+      const result = await shareStreakCardImage({
+        dataUrl,
+        blob,
+        fileName,
+        title: `AuraAlarm ${streakDays}-Day Wake Streak`,
+        text: shareText
+      });
+      setShareFeedback(result.message);
+      confetti({ particleCount: 70, spread: 70 });
+    } catch (err) {
+      if (err?.name !== 'AbortError' && !/cancel/i.test(err?.message || '')) {
+        console.error('Share streak image error:', err);
+        setShareFeedback('Could not open share sheet. Use Download PNG below and attach it.');
       }
+    } finally {
+      setSharingImg(false);
+    }
+  };
 
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1200, 630);
+  const handleShareTwitter = async () => {
+    const { dataUrl, blob } = await buildCardImage();
+    const res = await shareStreakCardImage({
+      dataUrl,
+      blob,
+      fileName,
+      title: `AuraAlarm ${streakDays}-Day Wake Streak`,
+      text: shareText
+    }).catch(() => null);
+    if (res && res.method !== 'capacitor' && res.method !== 'web-share') {
+      const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
+      window.open(url, '_blank');
+      setShareFeedback(res.message);
+    } else if (res?.message) {
+      setShareFeedback(res.message);
+    }
+  };
 
-      // Gold Metallic Border
-      ctx.lineWidth = 12;
-      ctx.strokeStyle = selectedSkin === 'gold' ? '#f59e0b' : '#6366f1';
-      ctx.strokeRect(30, 30, 1140, 570);
+  const handleShareWhatsApp = async () => {
+    const { dataUrl, blob } = await buildCardImage();
+    const res = await shareStreakCardImage({
+      dataUrl,
+      blob,
+      fileName,
+      title: `AuraAlarm ${streakDays}-Day Wake Streak`,
+      text: shareText
+    }).catch(() => null);
+    if (res && res.method !== 'capacitor' && res.method !== 'web-share') {
+      const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
+      window.open(url, '_blank');
+      setShareFeedback(res.message);
+    } else if (res?.message) {
+      setShareFeedback(res.message);
+    }
+  };
 
-      // Top Tag
-      ctx.fillStyle = selectedSkin === 'gold' ? '#f59e0b' : '#818cf8';
-      ctx.font = 'bold 28px "Plus Jakarta Sans", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(isVip ? '👑 VIP FOUNDER • DAILY WAKE STREAK' : '🔥 DAILY WAKE STREAK • AURAALARM', 600, 120);
-
-      // Main Streak Count
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 130px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(`${streakDays} DAYS`, 600, 260);
-
-      // Subtitle
-      ctx.fillStyle = '#10b981';
-      ctx.font = '600 32px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText('Consistency Score: 94% • Master of Dawn', 600, 320);
-
-      // Quote box
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.roundRect ? ctx.roundRect(150, 370, 900, 90, 20) : ctx.fillRect(150, 370, 900, 90);
-      ctx.fill();
-
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = 'italic 28px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(`"${customQuote}"`, 600, 425);
-
-      // Footer
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = 'bold 22px monospace';
-      ctx.fillText('POWERED BY AURAALARM • SMART ALARM & SLEEP AID SUITE', 600, 540);
-
-      // Convert to downloadable image
-      const imageUri = canvas.toDataURL('image/png');
-      const link = document.createElement('a');
-      link.download = `AuraAlarm-VIP-Streak-${streakDays}Days.png`;
-      link.href = imageUri;
-      link.click();
-
+  // Generate crisp Card PNG image via shared helper
+  const handleDownloadCard = async () => {
+    setDownloadingImg(true);
+    try {
+      const { dataUrl } = await buildCardImage();
+      triggerPngDownload(dataUrl, fileName);
       confetti({ particleCount: 70, spread: 70 });
     } catch (err) {
       console.error('Download card error:', err);
@@ -306,7 +346,7 @@ export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
           {/* Top Pill */}
           <div className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider mb-4 border shadow-sm ${currentSkin.tagBg}`}>
             <Crown className="w-4 h-4 fill-current text-amber-400" />
-            <span>{isVip ? '👑 VIP FOUNDER' : '🔥 DAILY WAKE STREAK'}</span>
+            <span>{isVip ? `${badgeText} • DAILY WAKE STREAK` : 'DAILY WAKE STREAK'}</span>
           </div>
 
           {/* Huge Golden Streak Days */}
@@ -315,12 +355,12 @@ export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
               {streakDays}
             </div>
             <span className="text-xs font-extrabold uppercase tracking-widest text-amber-400 font-sans block mt-1">
-              CONSECUTIVE DAYS
+              {streakDays === 1 ? 'CONSECUTIVE DAY' : 'CONSECUTIVE DAYS'}
             </span>
           </div>
 
           <p className="text-xs text-slate-300 font-semibold mb-4 mt-2">
-            Consistency Score: <span className="text-emerald-400 font-bold">94%</span> • <span className="text-amber-300">Master of Dawn 👑</span>
+            Consistency Score: <span className="text-emerald-400 font-bold">{consistencyScore}%</span> • <span className="text-amber-300">{title}</span>
           </p>
 
           {/* Loved One Quote / Motivation */}
@@ -363,6 +403,20 @@ export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
 
         {/* Share & Download Actions */}
         <div className="space-y-2.5 relative z-10">
+          <button
+            onClick={handleShareImage}
+            disabled={sharingImg}
+            className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-extrabold text-xs shadow-lg shadow-indigo-600/25 transition-all active:scale-95"
+          >
+            <Share2 className="w-4 h-4" />
+            <span>{sharingImg ? 'Preparing Streak Image...' : 'Share Streak Card (PNG)'}</span>
+          </button>
+
+          {shareFeedback && (
+            <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2 text-center">
+              {shareFeedback}
+            </p>
+          )}
           
           {/* Action Row: Socials */}
           <div className="grid grid-cols-2 gap-2.5">

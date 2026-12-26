@@ -345,50 +345,65 @@ router.delete('/:id', authMiddleware, async (req, res) => {
 // POST /alarms/:id/dismiss - Record awake event, update streak, notify loved one (Pro/trial only)
 router.post('/:id/dismiss', authMiddleware, async (req, res) => {
   try {
-    const { coordinates, locationName } = req.body || {};
+    const { coordinates, locationName, isTest } = req.body || {};
+    if (isTest) {
+      return res.json({ message: 'Test alarm dismissed.', isTest: true });
+    }
 
     const { user, isPremium } = getUserPlanContext(req.user.id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    const currentStreak = Number.isFinite(Number(user.streak)) ? Number(user.streak) : 0;
+    const alreadyCountedToday = user.lastAwakeDate === today;
+    const newStreak = alreadyCountedToday ? currentStreak : currentStreak + 1;
+    const bestStreak = Math.max(newStreak, Number(user.bestStreak) || 0);
+    const totalWakes = (Number(user.totalWakes) || 0) + 1;
+
+    await db.update('users', u => u.id === req.user.id, {
+      streak: newStreak,
+      bestStreak,
+      totalWakes,
+      lastAwakeDate: today
+    });
+
     if (!isPremium) {
       return res.json({
         message: 'Alarm dismissed.',
         freePlan: true,
-        streak: user?.streak || 0
-      });
-    }
-
-    if (user) {
-      const today = new Date().toISOString().split('T')[0];
-      const newStreak = (user.streak || 0) + 1;
-      const bestStreak = Math.max(newStreak, user.bestStreak || 0);
-      const totalWakes = (user.totalWakes || 0) + 1;
-
-      await db.update('users', u => u.id === req.user.id, {
         streak: newStreak,
         bestStreak,
         totalWakes,
-        lastAwakeDate: today
+        lastAwakeDate: today,
+        alreadyCountedToday
       });
+    }
 
-      // Record loved one ping if notification enabled
-      if (user.lovedOne && user.lovedOne.notifyOnWake) {
-        await db.insert('lovedOnePings', {
-          id: uuidv4(),
-          userId: user.id,
-          userName: user.name || user.username,
-          lovedOneName: user.lovedOne.name,
-          lovedOnePhone: user.lovedOne.phone,
-          timestamp: new Date().toISOString(),
-          status: 'WOKE_UP_ON_TIME',
-          message: `${user.name || user.username} just woke up on time! All is safe and sound.`,
-          location: user.lovedOne.shareLocation ? (locationName || 'Home / Verified Device') : 'Private',
-          coordinates: user.lovedOne.shareLocation ? coordinates : null
-        });
-      }
+    // Record loved one ping if notification enabled
+    if (user.lovedOne && user.lovedOne.notifyOnWake) {
+      await db.insert('lovedOnePings', {
+        id: uuidv4(),
+        userId: user.id,
+        userName: user.name || user.username,
+        lovedOneName: user.lovedOne.name,
+        lovedOnePhone: user.lovedOne.phone,
+        timestamp: new Date().toISOString(),
+        status: 'WOKE_UP_ON_TIME',
+        message: `${user.name || user.username} just woke up on time! All is safe and sound.`,
+        location: user.lovedOne.shareLocation ? (locationName || 'Home / Verified Device') : 'Private',
+        coordinates: user.lovedOne.shareLocation ? coordinates : null
+      });
     }
 
     res.json({
       message: 'Alarm dismissed. Streak updated & loved one notified!',
-      streak: user ? (user.streak || 0) + 1 : 1
+      streak: newStreak,
+      bestStreak,
+      totalWakes,
+      lastAwakeDate: today,
+      alreadyCountedToday
     });
   } catch (err) {
     console.error('Dismiss alarm error:', err);

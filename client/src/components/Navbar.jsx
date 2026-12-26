@@ -459,7 +459,7 @@ export const Navbar = ({
                       )}
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-xs font-semibold text-amber-200">
-                          🔥 {user?.streak || 7}-day streak
+                          🔥 {Number.isFinite(Number(user?.streak)) ? Number(user.streak) : 0}-day streak
                         </span>
                         {isTrialActive && (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-xs font-semibold text-emerald-200">
@@ -488,18 +488,24 @@ export const Navbar = ({
                       className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-xl text-left text-sm font-medium text-amber-200 hover:bg-slate-800 transition-colors"
                     >
                       <Flame className="w-4 h-4 text-amber-400 shrink-0" />
-                      <span>🔥 {user?.streak || 7}-day streak</span>
+                      <span>🔥 {Number.isFinite(Number(user?.streak)) ? Number(user.streak) : 0}-day streak</span>
                     </button>
 
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => { onOpenShare(); setIsAccountDropdownOpen(false); }}
-                      className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-xl text-left text-sm font-medium text-slate-200 hover:bg-slate-800 transition-colors"
-                    >
-                      <Share2 className="w-4 h-4 text-indigo-300 shrink-0" />
-                      <span>Share Milestone</span>
-                    </button>
+                    {(Number(user?.streak) || 0) >= 1 ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { onOpenShare(); setIsAccountDropdownOpen(false); }}
+                        className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-xl text-left text-sm font-medium text-slate-200 hover:bg-slate-800 transition-colors"
+                      >
+                        <Share2 className="w-4 h-4 text-indigo-300 shrink-0" />
+                        <span>Share Milestone</span>
+                      </button>
+                    ) : (
+                      <div className="px-3 py-2 rounded-xl text-xs text-slate-400">
+                        Complete your first wake-up to start your streak
+                      </div>
+                    )}
 
                     <button
                       type="button"

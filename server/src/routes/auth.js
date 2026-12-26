@@ -331,9 +331,10 @@ router.post('/register', async (req, res) => {
         shareLocation: false
       },
       e2eeKeySalt: uuidv4(),
-      streak: 1,
-      bestStreak: 1,
-      totalWakes: 1,
+      streak: 0,
+      bestStreak: 0,
+      totalWakes: 0,
+      lastAwakeDate: null,
       createdAt: now.toISOString(),
       trialStartedAt,
       trialEndsAt,

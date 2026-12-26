@@ -23,7 +23,9 @@ export const DashboardStats = ({ onOpenShare, onRequestAuth, hasPremiumAccess: h
   const [loading, setLoading] = useState(() => Boolean(user && hasPremium));
 
   useEffect(() => {
+    setStats(null);
     if (user && hasPremium) {
+      setLoading(true);
       loadStats();
     } else {
       setLoading(false);
@@ -45,15 +47,28 @@ export const DashboardStats = ({ onOpenShare, onRequestAuth, hasPremiumAccess: h
     return <CardGridSkeleton cards={4} />;
   }
 
-  const weeklyData = stats?.weeklyData || [
-    { day: 'Mon', wakeTime: '06:30', varianceMinutes: 0, consistencyScore: 98, sleepHours: 7.8 },
-    { day: 'Tue', wakeTime: '06:32', varianceMinutes: 2, consistencyScore: 95, sleepHours: 7.5 },
-    { day: 'Wed', wakeTime: '06:30', varianceMinutes: 0, consistencyScore: 99, sleepHours: 8.0 },
-    { day: 'Thu', wakeTime: '06:35', varianceMinutes: 5, consistencyScore: 92, sleepHours: 7.2 },
-    { day: 'Fri', wakeTime: '06:31', varianceMinutes: 1, consistencyScore: 96, sleepHours: 7.6 },
-    { day: 'Sat', wakeTime: '08:00', varianceMinutes: 0, consistencyScore: 97, sleepHours: 8.4 },
-    { day: 'Sun', wakeTime: '08:05', varianceMinutes: 5, consistencyScore: 94, sleepHours: 8.1 }
-  ];
+  const streakDays = Number.isFinite(Number(stats?.streak))
+    ? Number(stats.streak)
+    : (Number.isFinite(Number(user?.streak)) ? Number(user.streak) : 0);
+  const bestStreakDays = Number.isFinite(Number(stats?.bestStreak))
+    ? Number(stats.bestStreak)
+    : (Number.isFinite(Number(user?.bestStreak)) ? Number(user.bestStreak) : 0);
+  const consistencyScore = typeof stats?.consistencyOverall === 'number'
+    ? `${stats.consistencyOverall}%`
+    : '—';
+  const earnedRank = streakDays >= 30
+    ? 'Dawn Master'
+    : streakDays >= 14
+      ? 'Rising Champion'
+      : streakDays >= 7
+        ? 'Week Warrior'
+        : streakDays >= 3
+          ? 'Steady Riser'
+          : streakDays >= 1
+            ? 'First Wake-Up'
+            : null;
+
+  const weeklyData = stats?.weeklyData || [];
 
   return (
     <div className="space-y-8 animate-fadeIn">
@@ -86,26 +101,34 @@ export const DashboardStats = ({ onOpenShare, onRequestAuth, hasPremiumAccess: h
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
               Circadian Mastery & Consistency
             </span>
-            <span className="text-xs text-indigo-400 flex items-center gap-1 font-semibold">
-              <Zap className="w-3.5 h-3.5" />
-              Level 4: Master of Dawn
-            </span>
+            {earnedRank && (
+              <span className="text-xs text-indigo-400 flex items-center gap-1 font-semibold">
+                <Zap className="w-3.5 h-3.5" />
+                {earnedRank}
+              </span>
+            )}
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
-            Historical Usage & Engagement Stats
+            Historical Usage &amp; Engagement Stats
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 max-w-xl mt-1">
             Track your sleep cycles, wake-time adherence, and milestones. Small daily habits create monumental compound returns.
           </p>
         </div>
 
-        <button
-          onClick={onOpenShare}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold transition-all shadow-lg shadow-indigo-600/30 active:scale-95"
-        >
-          <Share2 className="w-4 h-4" />
-          <span>Share Streak Achievement</span>
-        </button>
+        {streakDays >= 1 ? (
+          <button
+            onClick={onOpenShare}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold transition-all shadow-lg shadow-indigo-600/30 active:scale-95"
+          >
+            <Share2 className="w-4 h-4" />
+            <span>Share Streak Achievement</span>
+          </button>
+        ) : (
+          <div className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-300">
+            Complete your first wake-up to start your streak
+          </div>
+        )}
       </div>
 
       {/* METRIC HIGHLIGHT CARDS */}
@@ -118,10 +141,10 @@ export const DashboardStats = ({ onOpenShare, onRequestAuth, hasPremiumAccess: h
             <Flame className="w-5 h-5 text-amber-400" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-amber-300 font-mono">
-            🔥 {stats?.streak || 7}-day streak
+            {streakDays > 0 ? `🔥 ${streakDays}-day streak` : '0 days'}
           </div>
           <p className="text-xs text-slate-300 mt-2">
-            Best streak: <span className="text-white font-semibold">{stats?.bestStreak || 14} days</span>
+            Best streak: <span className="text-white font-semibold">{bestStreakDays} days</span>
           </p>
         </div>
 
@@ -132,10 +155,10 @@ export const DashboardStats = ({ onOpenShare, onRequestAuth, hasPremiumAccess: h
             <TrendingUp className="w-5 h-5 text-indigo-400" />
           </div>
           <div className="text-3xl sm:text-4xl font-extrabold text-indigo-300 font-mono">
-            {stats?.consistencyOverall || 94}%
+            {consistencyScore}
           </div>
           <p className="text-xs text-slate-300 mt-2">
-            Within 5 min of target wake time
+            {streakDays > 0 ? 'Based on your recorded wake-ups' : 'No wake-ups recorded yet'}
           </p>
         </div>
 
@@ -146,7 +169,7 @@ export const DashboardStats = ({ onOpenShare, onRequestAuth, hasPremiumAccess: h
             <Moon className="w-5 h-5 text-purple-400" />
           </div>
           <div className="text-3xl sm:text-4xl font-extrabold text-purple-400 font-mono">
-            {stats?.avgSleepHours || 7.6} <span className="text-base font-sans font-medium text-slate-300">Hrs</span>
+            {stats?.avgSleepHours ?? 0} <span className="text-base font-sans font-medium text-slate-300">Hrs</span>
           </div>
           <p className="text-[11px] text-slate-400 mt-2">
             Target: 7.5 - 8.5 Hours
@@ -160,10 +183,10 @@ export const DashboardStats = ({ onOpenShare, onRequestAuth, hasPremiumAccess: h
             <Sun className="w-5 h-5 text-emerald-400" />
           </div>
           <div className="text-3xl sm:text-4xl font-extrabold text-emerald-400 font-mono">
-            {stats?.totalWakes || 42}
+            {Number.isFinite(Number(stats?.totalWakes)) ? Number(stats.totalWakes) : (Number(user?.totalWakes) || 0)}
           </div>
           <p className="text-[11px] text-slate-400 mt-2">
-            Active alarms: <span className="text-white font-semibold">{stats?.activeAlarmsCount || 2}</span>
+            Active alarms: <span className="text-white font-semibold">{stats?.activeAlarmsCount ?? 0}</span>
           </p>
         </div>
 

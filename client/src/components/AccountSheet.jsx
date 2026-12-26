@@ -184,7 +184,7 @@ export const AccountSheet = ({
             </span>
             <div className="min-w-0">
               <span className="block text-sm font-bold text-white truncate">
-                🔥 {user?.streak || 7}-day streak
+                🔥 {Number.isFinite(Number(user?.streak)) ? Number(user.streak) : 0}-day streak
               </span>
               <span className="block text-xs text-slate-300 truncate">Open circadian dashboard</span>
             </div>
@@ -193,26 +193,41 @@ export const AccountSheet = ({
         </button>
 
         {/* Share Streak */}
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic(10);
-            onClose();
-            onOpenShare();
-          }}
-          className="m3-list-row w-full text-left bg-slate-900/80 border border-slate-800 hover:bg-slate-800/80"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
-              <Share2 className="w-5 h-5" />
-            </span>
-            <div className="min-w-0">
-              <span className="block text-sm font-bold text-white truncate">Share Milestone</span>
-              <span className="block text-xs text-slate-300 truncate">Download or post your wake streak</span>
+        {(Number(user?.streak) || 0) >= 1 ? (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(10);
+              onClose();
+              onOpenShare();
+            }}
+            className="m3-list-row w-full text-left bg-slate-900/80 border border-slate-800 hover:bg-slate-800/80"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+                <Share2 className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-sm font-bold text-white truncate">Share Milestone</span>
+                <span className="block text-xs text-slate-300 truncate">Download or post your wake streak</span>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
+        ) : (
+          <div className="m3-list-row w-full text-left bg-slate-900/60 border border-slate-800/80 opacity-80">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-xl bg-slate-800 text-slate-400 flex items-center justify-center shrink-0">
+                <Share2 className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-xs font-semibold text-slate-300">
+                  Complete your first wake-up to start your streak
+                </span>
+              </div>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-        </button>
+        )}
 
         {/* Direct Support / Mail */}
         <button

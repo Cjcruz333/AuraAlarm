@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api } from '../services/api.js';
 import { biometricService } from '../services/biometricService.js';
+import { alarmLogService } from '../services/alarmLogService.js';
 
 const AuthContext = createContext(null);
 
@@ -76,6 +77,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     api.setToken(null);
+    alarmLogService.clearLogs();
     setUser(null);
   };
 

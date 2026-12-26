@@ -43,7 +43,7 @@ export const normalizeTime = (t) => {
 const AlarmContext = createContext(null);
 
 export const AlarmProvider = ({ children }) => {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const { snoozeDurationMinutes, t } = useSettings();
   const [alarms, setAlarms] = useState([]);
   const [alarmsLoading, setAlarmsLoading] = useState(false);
@@ -463,11 +463,21 @@ export const AlarmProvider = ({ children }) => {
       // ignore
     }
 
-    // Call server to record dismissal & ping loved one when signed in with cloud alarm
+    // Call server to record dismissal & ping loved one when signed in with real cloud alarm
+    const isTestPreview = Boolean(current?.isTestPreview);
     const isGuestAlarm = !user || String(current?.id || '').startsWith('guest-');
-    if (current?.id && !isGuestAlarm) {
+    if (current?.id && !isGuestAlarm && !isTestPreview) {
       try {
-        await api.dismissAlarm(current.id, { locationName: 'Home Base' });
+        const dismissRes = await api.dismissAlarm(current.id, { locationName: 'Home Base' });
+        if (typeof dismissRes?.streak === 'number') {
+          setUser?.(prev => prev ? {
+            ...prev,
+            streak: dismissRes.streak,
+            bestStreak: dismissRes.bestStreak ?? prev.bestStreak,
+            totalWakes: dismissRes.totalWakes ?? prev.totalWakes,
+            lastAwakeDate: dismissRes.lastAwakeDate ?? prev.lastAwakeDate
+          } : prev);
+        }
       } catch (err) {
         console.warn('Could not record alarm dismissal to server:', err);
       }
@@ -475,11 +485,13 @@ export const AlarmProvider = ({ children }) => {
 
     const isPremium = hasPremiumAccess(user);
     showMilestoneToast(
-      isGuestAlarm
-        ? '✨ Alarm dismissed! Sign in anytime to sync alarms across devices.'
-        : (isPremium
-          ? '✨ Rise & Conquer! Daily streak updated and loved one notified.'
-          : '✨ Alarm dismissed!')
+      isTestPreview
+        ? '✨ Test preview dismissed!'
+        : (isGuestAlarm
+          ? '✨ Alarm dismissed! Sign in anytime to sync alarms across devices.'
+          : (isPremium
+            ? '✨ Rise & Conquer! Daily streak updated.'
+            : '✨ Alarm dismissed!'))
     );
   };
 
@@ -503,9 +515,10 @@ export const AlarmProvider = ({ children }) => {
     audioEngine.setVolume(vol);
   };
 
-  // Manual Alarm testing trigger
+  // Manual Alarm testing trigger (must never count toward wake streak)
   const testAlarm = (alarm) => {
-    triggerAlarm(alarm);
+    if (!alarm) return;
+    triggerAlarm({ ...alarm, isTestPreview: true });
   };
 
   return (
