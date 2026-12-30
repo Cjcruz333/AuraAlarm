@@ -954,53 +954,20 @@ export default function App() {
 
             {/* Public Landing Section for Unauthenticated Web Visitors (hidden in app-mode) */}
             {!user && !isAppMode && (
-              <div className="rounded-3xl glass-panel border border-indigo-500/30 p-6 sm:p-8 lg:p-9 bg-gradient-to-br from-indigo-950/60 via-slate-950 to-slate-900/90 shadow-2xl relative overflow-hidden">
-                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] gap-8 lg:gap-10 items-center">
-                  {/* Left Column (~55% on desktop): Headline, Copy, 3 Feature Cards & CTAs */}
+              <div className="scroll-mt-24 rounded-3xl glass-panel border border-indigo-500/30 p-6 sm:p-8 lg:p-10 bg-gradient-to-br from-indigo-950/60 via-slate-950 to-slate-900/90 shadow-2xl relative overflow-hidden">
+                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-8 lg:gap-10 items-center">
+                  {/* Left Column: Headline, Copy & CTAs */}
                   <div className="min-w-0">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-semibold mb-3.5">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-semibold mb-4">
                       <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                       <span>7-Day Free Trial • No Credit Card Required to Start</span>
                     </div>
-                    <h1 className="text-3xl sm:text-4xl xl:text-[2.5rem] font-extrabold tracking-normal text-white mb-3.5 leading-[1.2]">
-                      Wake Up Energized with Smart Loved-One Alarms &amp; Sleep Soundscapes
+                    <h1 className="text-3xl sm:text-4xl xl:text-[2.5rem] font-extrabold tracking-normal leading-[1.2] text-balance text-white mb-5">
+                      Wake Up Energized with Smart <span className="whitespace-nowrap">Loved-One</span> Alarms &amp; Sleep Soundscapes
                     </h1>
-                    <p className="text-base sm:text-[17px] text-slate-300 mb-6 leading-relaxed">
-                      AuraAlarm transforms your wake-up routine with personalized voice greetings, soothing 528Hz Solfeggio frequencies, and manual check-ins saved in the app only.
+                    <p className="text-base sm:text-[17px] text-slate-300 mb-8 leading-relaxed max-w-2xl">
+                      AuraAlarm transforms your wake-up routine with personalized voice greetings, soothing 528Hz relaxing tones, and manual <span className="whitespace-nowrap">check-ins</span> saved in the app only.
                     </p>
-
-                    {/* 3 Core Benefits */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-6">
-                      <div className="p-4 lg:p-3.5 xl:p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
-                        <div className="w-9 h-9 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 mb-2.5">
-                          <Heart className="w-5 h-5 fill-pink-500/30 text-pink-400" />
-                        </div>
-                        <h3 className="text-sm font-bold text-white mb-1">Loved-One Wake Calls</h3>
-                        <p className="text-sm text-slate-300 leading-relaxed">
-                          Wake up to your special someone&apos;s photo and custom spoken morning greeting every day.
-                        </p>
-                      </div>
-
-                      <div className="p-4 lg:p-3.5 xl:p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
-                        <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 mb-2.5">
-                          <Moon className="w-5 h-5 text-indigo-400" />
-                        </div>
-                        <h3 className="text-sm font-bold text-white mb-1">VIP Sleep Aid Sounds</h3>
-                        <p className="text-sm text-slate-300 leading-relaxed">
-                          Fall asleep naturally to rain on window, ocean tides, and 528Hz healing frequencies.
-                        </p>
-                      </div>
-
-                      <div className="p-4 lg:p-3.5 xl:p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-2.5">
-                          <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                        </div>
-                        <h3 className="text-sm font-bold text-white mb-1">Private &amp; Reliable</h3>
-                        <p className="text-sm text-slate-300 leading-relaxed">
-                          Runs smoothly in your browser with screen wake-lock, loud chimes, and zero clutter.
-                        </p>
-                      </div>
-                    </div>
 
                     {/* Call to Action Buttons */}
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
@@ -1113,6 +1080,45 @@ export default function App() {
                         </span>
                       </div>
                     </div>
+                  </div>
+                </div>
+
+                {/* 3 Core Benefits — full-width row below hero top so cards have generous width and equal height */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8 pt-7 border-t border-slate-800/70 items-stretch">
+                  <div className="h-full flex flex-col p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
+                    <div className="w-9 h-9 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 mb-3 shrink-0">
+                      <Heart className="w-5 h-5 fill-pink-500/30 text-pink-400" />
+                    </div>
+                    <h3 className="text-sm font-bold text-white mb-1.5 sm:whitespace-nowrap">
+                      <span className="whitespace-nowrap">Loved-One</span> Wake Calls
+                    </h3>
+                    <p className="text-sm text-slate-300 leading-relaxed">
+                      Wake up to your special someone&apos;s photo and custom spoken morning greeting every day.
+                    </p>
+                  </div>
+
+                  <div className="h-full flex flex-col p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
+                    <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 mb-3 shrink-0">
+                      <Moon className="w-5 h-5 text-indigo-400" />
+                    </div>
+                    <h3 className="text-sm font-bold text-white mb-1.5 sm:whitespace-nowrap">
+                      Sleep Aid Sounds
+                    </h3>
+                    <p className="text-sm text-slate-300 leading-relaxed">
+                      Wind down naturally with rain on window, ocean tides, and 528Hz relaxing tones.
+                    </p>
+                  </div>
+
+                  <div className="h-full flex flex-col p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-3 shrink-0">
+                      <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                    </div>
+                    <h3 className="text-sm font-bold text-white mb-1.5 sm:whitespace-nowrap">
+                      Private &amp; Reliable
+                    </h3>
+                    <p className="text-sm text-slate-300 leading-relaxed">
+                      Runs smoothly in your browser with screen wake-lock, loud chimes, and zero clutter.
+                    </p>
                   </div>
                 </div>
               </div>
