@@ -966,7 +966,7 @@ export default function App() {
                       Wake Up Energized with Smart Loved-One Alarms &amp; Sleep Soundscapes
                     </h1>
                     <p className="text-base sm:text-[17px] text-slate-300 mb-6 leading-relaxed">
-                      AuraAlarm transforms your wake-up routine with personalized voice greetings, soothing 528Hz Solfeggio frequencies, and automatic loved-one arrival peace-of-mind alerts.
+                      AuraAlarm transforms your wake-up routine with personalized voice greetings, soothing 528Hz Solfeggio frequencies, and manual check-ins saved in the app only.
                     </p>
 
                     {/* 3 Core Benefits */}
@@ -1023,7 +1023,7 @@ export default function App() {
                         href="/learn/"
                         className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-300 hover:text-indigo-200 underline underline-offset-4 transition-colors"
                       >
-                        <span>Read Sleep &amp; Wake-Up Guides &rarr;</span>
+                        <span>Learn: Sleep &amp; Wake-Up Guides &rarr;</span>
                       </a>
                     </div>
                   </div>
@@ -1467,7 +1467,7 @@ export default function App() {
               <span>• Next-Gen Alarm, Sleep & Wellness Platform</span>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 text-xs">
-              <a href="/learn/" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-indigo-400 transition-colors">Guides</a>
+              <a href="/learn/" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-indigo-400 transition-colors">Learn</a>
               <span>•</span>
               <a href="/about.html" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-indigo-400 transition-colors">About</a>
               <span>•</span>
