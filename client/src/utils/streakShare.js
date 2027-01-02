@@ -93,8 +93,8 @@ export function renderStreakCardCanvas({
   );
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 130px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(`${streakDays} ${streakDays === 1 ? 'DAY' : 'DAYS'}`, 600, 260);
+  ctx.font = '900 96px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(`${streakDays} ${streakDays === 1 ? 'WAKE-UP DAY' : 'WAKE-UP DAYS'}`, 600, 260);
 
   ctx.fillStyle = '#10b981';
   ctx.font = '600 32px "Plus Jakarta Sans", sans-serif';

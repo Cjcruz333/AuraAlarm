@@ -355,7 +355,7 @@ export const SocialShareModal = ({ isOpen, onClose, onOpenUpgrade }) => {
               {streakDays}
             </div>
             <span className="text-xs font-extrabold uppercase tracking-widest text-amber-400 font-sans block mt-1">
-              {streakDays === 1 ? 'CONSECUTIVE DAY' : 'CONSECUTIVE DAYS'}
+              {streakDays === 1 ? 'WAKE-UP DAY' : 'WAKE-UP DAYS'}
             </span>
           </div>
 

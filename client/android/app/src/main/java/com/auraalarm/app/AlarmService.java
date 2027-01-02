@@ -22,6 +22,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.util.Log;
+import java.util.TimeZone;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
@@ -160,11 +161,11 @@ public class AlarmService extends Service {
             Log.w(TAG, "Direct launch of AlarmScreenActivity failed: " + e.getMessage());
         }
 
-        // 7. Auto-stop after 15 minutes of uninterrupted ringing to protect battery
+        // 7. Auto-stop after 15 minutes of uninterrupted ringing to protect battery (does NOT count as a wake-up)
         if (autoStopRunnable != null) {
             autoStopHandler.removeCallbacks(autoStopRunnable);
         }
-        autoStopRunnable = this::dismissAlarm;
+        autoStopRunnable = this::autoStopTimeout;
         autoStopHandler.postDelayed(autoStopRunnable, 15 * 60 * 1000L);
     }
 
@@ -258,8 +259,18 @@ public class AlarmService extends Service {
         }
     }
 
+    private void autoStopTimeout() {
+        Log.i(TAG, "Auto-stopping timed-out alarm without counting wake-up: " + currentAlarmId);
+        cleanupAndStop();
+        Intent closeIntent = new Intent(ACTION_STOP_ALARM_SCREEN);
+        sendBroadcast(closeIntent);
+    }
+
     private void dismissAlarm() {
         Log.i(TAG, "Dismissing alarm: " + currentAlarmId);
+        long nowMs = System.currentTimeMillis();
+        int tzOffsetMinutes = TimeZone.getDefault().getOffset(nowMs) / 60000;
+        AlarmStorage.recordPendingDismissal(this, currentAlarmId, nowMs, tzOffsetMinutes);
         cleanupAndStop();
 
         // Broadcast to close the full-screen activity if currently visible

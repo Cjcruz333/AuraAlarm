@@ -172,6 +172,28 @@ public class NativeAlarmPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setActiveUser(PluginCall call) {
+        String userId = call.getString("userId", "");
+        AlarmStorage.setActiveUserId(getContext(), userId);
+        JSObject ret = new JSObject();
+        ret.put("success", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void consumePendingDismissals(PluginCall call) {
+        String userId = call.getString("userId", "");
+        org.json.JSONArray list = AlarmStorage.consumePendingDismissals(getContext(), userId);
+        JSArray out = new JSArray();
+        for (int i = 0; i < list.length(); i++) {
+            out.put(list.opt(i));
+        }
+        JSObject ret = new JSObject();
+        ret.put("dismissals", out);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void syncAlarms(PluginCall call) {
         JSArray alarmsArray = call.getArray("alarms");
         Context context = getContext();

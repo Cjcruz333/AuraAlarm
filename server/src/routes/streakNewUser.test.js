@@ -105,6 +105,49 @@ test('Brand-new account starts at 0 streak, stats has no fixed 94/7/14/42, and d
     const secondJson = await secondDismissRes.json();
     assert.equal(secondJson.streak, 1);
     assert.equal(secondJson.alreadyCountedToday, true);
+
+    // 6. Snooze must NOT increment streak
+    const snoozeRes = await fetch(`http://127.0.0.1:${port}/api/alarms/alarm-1/dismiss`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ isSnooze: true })
+    });
+    assert.equal(snoozeRes.status, 200);
+    const snoozeJson = await snoozeRes.json();
+    assert.equal(snoozeJson.ignored, true);
+    assert.equal(db.findOne('users', u => u.id === regJson.user.id).streak, 1);
+
+    // 7. Late sync of a dismissal from yesterday (in user's timezone) counts as a separate day without resetting streak or moving lastAwakeDate backwards
+    const yesterdayIso = new Date(Date.now() - 86400000).toISOString();
+    const lateRes = await fetch(`http://127.0.0.1:${port}/api/alarms/alarm-1/dismiss`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ dismissedAt: yesterdayIso, tzOffsetMinutes: 60 })
+    });
+    assert.equal(lateRes.status, 200);
+    const lateJson = await lateRes.json();
+    assert.equal(lateJson.streak, 2);
+    assert.equal(lateJson.lastAwakeDate, firstJson.lastAwakeDate);
+
+    // 8. Re-syncing that same yesterday dismissal is idempotent (at most once per day)
+    const lateDupRes = await fetch(`http://127.0.0.1:${port}/api/alarms/alarm-1/dismiss`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ dismissedAt: yesterdayIso, tzOffsetMinutes: 60 })
+    });
+    assert.equal(lateDupRes.status, 200);
+    const lateDupJson = await lateDupRes.json();
+    assert.equal(lateDupJson.streak, 2);
+    assert.equal(lateDupJson.alreadyCountedToday, true);
   } finally {
     server.close();
     db.data = originalData;
