@@ -9,6 +9,7 @@ import alarmRoutes from './alarms.js';
 import lovedOneRoutes from './lovedones.js';
 import duoRoutes from './duo.js';
 import subscriptionRoutes from './subscriptions.js';
+import { hasPremiumAccess, isFreeTrialActive, isFreeTrialExpired } from '../../../client/src/utils/planAccess.js';
 
 test('Aura Duo Stage 1: two test accounts invite, accept, share feed, toggle sharing, unlink, and keep Duo purchases blocked', async () => {
   const originalData = JSON.parse(JSON.stringify(db.data));
@@ -129,11 +130,15 @@ test('Aura Duo Stage 1: two test accounts invite, accept, share feed, toggle sha
     });
     assert.equal(reuseRes.status, 404);
 
-    // Partner's /api/auth/me reflects duoProActive: true
+    // Partner's /api/auth/me reflects duoProActive: true and client planAccess treats partner as active (not Expired)
     const partnerMe = await fetch(`http://127.0.0.1:${port}/api/auth/me`, {
       headers: { Authorization: `Bearer ${partnerToken}` }
     });
-    assert.equal((await partnerMe.json()).user.duoProActive, true);
+    const partnerUserLinked = (await partnerMe.json()).user;
+    assert.equal(partnerUserLinked.duoProActive, true);
+    assert.equal(hasPremiumAccess(partnerUserLinked), true);
+    assert.equal(isFreeTrialActive(partnerUserLinked), false);
+    assert.equal(isFreeTrialExpired(partnerUserLinked), false);
 
     // 3. Owner dismisses an alarm + partner sends "I'm safe" check-in -> visible to each other only
     await fetch(`http://127.0.0.1:${port}/api/alarms/a1/dismiss`, {
@@ -182,6 +187,8 @@ test('Aura Duo Stage 1: two test accounts invite, accept, share feed, toggle sha
       headers: { Authorization: `Bearer ${partnerToken}` }
     })).json();
     assert.equal(partnerMeAfter.user.duoProActive, false);
+    assert.equal(hasPremiumAccess(partnerMeAfter.user), false);
+    assert.equal(isFreeTrialExpired(partnerMeAfter.user), true);
 
     const partnerPingAfter = await fetch(`http://127.0.0.1:${port}/api/loved-ones/ping`, {
       method: 'POST',

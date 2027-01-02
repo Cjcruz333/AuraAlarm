@@ -24,7 +24,7 @@ export const hasPaidSubscription = (user, now = Date.now()) => {
 
 export const isFreeTrialActive = (user, now = Date.now()) => {
   if (!user || user.username === 'demo') return false;
-  if (hasPaidSubscription(user, now)) return false;
+  if (hasPaidSubscription(user, now) || user.duoProActive) return false;
   const trialEndsAt = Date.parse(user.trialEndsAt || '');
   return Number.isFinite(trialEndsAt) && trialEndsAt > now;
 };
@@ -43,7 +43,7 @@ export const getTrialDaysRemaining = (user, now = Date.now()) => {
 
 export const isFreeTrialExpired = (user, now = Date.now()) => {
   if (!user || user.username === 'demo') return false;
-  if (hasPaidSubscription(user, now)) return false;
+  if (hasPaidSubscription(user, now) || user.duoProActive) return false;
   const trialEndsAt = Date.parse(user.trialEndsAt || '');
   return Number.isFinite(trialEndsAt) && trialEndsAt <= now;
 };

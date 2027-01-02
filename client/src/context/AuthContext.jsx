@@ -14,6 +14,22 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     setIsBiometricSupported(biometricService.isAvailable());
     loadUser();
+    const refreshSilently = async () => {
+      if (!api.token) return;
+      try {
+        const res = await api.getMe();
+        if (res?.user) setUser(res.user);
+      } catch {}
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshSilently();
+    };
+    window.addEventListener('online', refreshSilently);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', refreshSilently);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   const loadUser = async () => {

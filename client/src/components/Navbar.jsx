@@ -149,13 +149,14 @@ export const Navbar = ({
   const isMoreActive = moreItems.some(item => item.id === activeTab);
 
   // Compute free-trial status from user record (trialEndsAt field set at registration)
+  const hasProOrDuo = Boolean(user?.isPro || user?.duoProActive);
   const isTrialActive = (() => {
-    if (!user || user.isPro) return false;
+    if (!user || hasProOrDuo) return false;
     const ends = Date.parse(user.trialEndsAt || '');
     return Number.isFinite(ends) && ends > Date.now();
   })();
   const isTrialExpired = (() => {
-    if (!user || user.isPro) return false;
+    if (!user || hasProOrDuo) return false;
     const ends = Date.parse(user.trialEndsAt || '');
     return Number.isFinite(ends) && ends <= Date.now();
   })();
@@ -239,7 +240,7 @@ export const Navbar = ({
                 }}
                 aria-label="Membership and VIP"
                 className={`min-h-[40px] sm:min-h-[44px] flex items-center justify-center gap-1 px-2 sm:px-2.5 rounded-xl text-[11px] sm:text-xs font-extrabold border transition-transform ${
-                  user?.isPro
+                  hasProOrDuo
                     ? 'bg-amber-500/20 border-amber-400/60 text-amber-300'
                     : isTrialActive
                       ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300'
@@ -248,9 +249,9 @@ export const Navbar = ({
                         : 'bg-amber-500 border-amber-400 text-slate-950'
                 }`}
               >
-                <Crown className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${user?.isPro ? 'text-amber-400 fill-amber-400' : isTrialActive ? 'text-emerald-400' : isTrialExpired ? 'text-amber-300' : 'fill-slate-950'}`} />
+                <Crown className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${hasProOrDuo ? 'text-amber-400 fill-amber-400' : isTrialActive ? 'text-emerald-400' : isTrialExpired ? 'text-amber-300' : 'fill-slate-950'}`} />
                 <span className="font-bold whitespace-nowrap">
-                  {user?.isPro ? 'VIP' : isTrialActive ? trialShortLabel : isTrialExpired ? 'Expired' : 'PRO'}
+                  {hasProOrDuo ? 'VIP' : isTrialActive ? trialShortLabel : isTrialExpired ? 'Expired' : 'PRO'}
                 </span>
               </button>
 
@@ -374,8 +375,8 @@ export const Navbar = ({
                       : 'bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 shadow-amber-500/20'
               }`}
               title={
-                user?.isPro
-                  ? 'Aura Pro VIP Member Active'
+                hasProOrDuo
+                  ? (user?.isPro ? 'Aura Pro VIP Member Active' : 'Aura Duo Member Active')
                   : isTrialActive
                     ? `Free Trial Active — ${trialDaysLeft} day${trialDaysLeft !== 1 ? 's' : ''} left`
                     : isTrialExpired
@@ -383,12 +384,12 @@ export const Navbar = ({
                       : 'Upgrade to Aura Pro Membership'
               }
             >
-              <Crown className={`w-3.5 h-3.5 shrink-0 ${user?.isPro ? 'text-amber-300 fill-amber-300' : isTrialActive ? 'text-emerald-300' : isTrialExpired ? 'text-amber-300' : 'fill-slate-950'}`} />
+              <Crown className={`w-3.5 h-3.5 shrink-0 ${hasProOrDuo ? 'text-amber-300 fill-amber-300' : isTrialActive ? 'text-emerald-300' : isTrialExpired ? 'text-amber-300' : 'fill-slate-950'}`} />
               <span className="sm:hidden font-bold">
-                {user?.isPro ? 'PRO' : isTrialActive ? trialShortLabel : isTrialExpired ? 'Expired' : 'PRO'}
+                {hasProOrDuo ? 'PRO' : isTrialActive ? trialShortLabel : isTrialExpired ? 'Expired' : 'PRO'}
               </span>
               <span className="hidden sm:inline font-bold">
-                {user?.isPro ? (user.proBadge || 'PRO VIP') : isTrialActive ? trialFullLabel : isTrialExpired ? 'Trial Expired' : 'Upgrade PRO'}
+                {hasProOrDuo ? (user?.isPro ? (user.proBadge || 'PRO VIP') : 'DUO VIP') : isTrialActive ? trialFullLabel : isTrialExpired ? 'Trial Expired' : 'Upgrade PRO'}
               </span>
             </button>
 

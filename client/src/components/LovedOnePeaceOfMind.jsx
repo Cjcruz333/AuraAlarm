@@ -464,9 +464,18 @@ export const LovedOnePeaceOfMind = ({ onRequestAuth, hasPremiumAccess: hasPremiu
 
             {duoStatus?.linked ? (
               <div className="space-y-3 text-xs">
-                <p className="text-emerald-300 font-semibold">
-                  Linked with {duoStatus.partner?.name || 'your partner'} ({duoStatus.role})
-                </p>
+                <div className="space-y-0.5">
+                  <p className="text-emerald-300 font-semibold">
+                    Linked with {duoStatus.partner?.name || 'your partner'}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {duoStatus.role === 'owner'
+                      ? 'Your plan: Duo plan owner'
+                      : (duoStatus.ownerPlanActive
+                          ? 'Your access: Included via partner’s Duo plan'
+                          : 'Partner’s Duo plan is inactive')}
+                  </p>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"

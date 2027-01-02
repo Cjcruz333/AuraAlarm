@@ -50,8 +50,9 @@ export const AccountSheet = ({
     setShowAlarmHistory(prev => !prev);
   };
 
-  const membershipLabel = user?.isPro
-    ? (user.proBadge || 'PRO VIP Active')
+  const hasProOrDuo = Boolean(user?.isPro || user?.duoProActive);
+  const membershipLabel = hasProOrDuo
+    ? (user?.isPro ? (user.proBadge || 'PRO VIP Active') : 'Aura Duo Member Active')
     : isTrialActive
       ? `Trial: ${trialDaysLeft} day${trialDaysLeft !== 1 ? 's' : ''} left`
       : isTrialExpired
@@ -132,7 +133,7 @@ export const AccountSheet = ({
             onOpenUpgrade();
           }}
           className={`m3-list-row w-full text-left border ${
-            user?.isPro
+            hasProOrDuo
               ? 'bg-amber-500/15 border-amber-400/40'
               : isTrialActive
                 ? 'bg-emerald-500/15 border-emerald-400/40'
